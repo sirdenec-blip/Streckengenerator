@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Carrera Hybrid Streckengenerator v1.2</title>
+<title>Carrera Hybrid Streckengenerator v1.3</title>
 <style>
   :root {
     --bg: #111317; --panel: #1b1e24; --line: #2c313a; --text: #e8eaee; --muted: #9aa1ad;
@@ -110,7 +110,7 @@
 </head>
 <body>
 <header>
-  <h1>Carrera <span>Hybrid</span> · Streckengenerator <span class="ver">v1.2</span></h1>
+  <h1>Carrera <span>Hybrid</span> · Streckengenerator <span class="ver">v1.3</span></h1>
   <p>Findet geschlossene, kreuzungsfreie Strecken aus deinen vorhandenen Teilen.</p>
 </header>
 <main>
@@ -132,7 +132,7 @@
         <div class="seg" role="radiogroup" aria-label="Fahrcharakter">
           <input type="radio" name="char" id="charAny" value="" checked><label for="charAny">Egal</label>
           <input type="radio" name="char" id="charFast" value="fast"><label for="charFast" data-tip="Bevorzugt Strecken mit langen Geraden und weiten Bögen. Spitzkehren und Links-Rechts-Wechsel werden vermieden.">Schnell</label>
-          <input type="radio" name="char" id="charTech" value="tech"><label for="charTech" data-tip="Bevorzugt kurvige Strecken mit vielen Links-Rechts-Wechseln und Spitzkehren. Lange Geraden werden vermieden.">Technisch</label>
+          <input type="radio" name="char" id="charTech" value="tech"><label for="charTech" data-tip="Bevorzugt Kurvenkombinationen (mind. zwei Kurven in eine Richtung, dann Gegenkurve) und Spitzkehren. Einfache Links-Rechts-Schlängel zählen nicht, lange Geraden werden vermieden.">Technisch</label>
         </div>
       </div>
       <p class="hint" id="charHint"></p>
@@ -345,16 +345,24 @@ function createTrackCore() {
     }
     var cv = seq.replace(/S/g, ''), m = cv.length, changes = 0;
     for (i = 0; i < m; i++) if (cv[i] !== cv[(i + 1) % m]) changes++;
-    var hairpins = 0, sumSq = 0, cc = 0;
+    var hairpins = 0, sumSq = 0, cc = 0, combos = 0, bends = 0;
     for (i = 0; i < n; i++) {
       var prev = seq[(i - 1 + n) % n];
       if (seq[i] !== 'S' && prev !== 'S') cc++;           // Kurve direkt nach Kurve (eng)
       if (seq[i] === prev) continue;
       var run = 0; while (run < n && seq[(i + run) % n] === seq[i]) run++;
-      if (seq[i] === 'S') sumSq += run * run;                // lange Geraden zählen überproportional
-      else if (run >= 3) hairpins++;
+      if (seq[i] === 'S') { sumSq += run * run; continue; } // lange Geraden zählen überproportional
+      if (run >= 3) hairpins++;
+      if (run >= 2) bends++;                                // mind. 120° am Stück
+      // Kurvenkombination: direkt anschließende Gegenkurve, und mind. eine Seite hat ≥ 2 Kurven.
+      // Einzelne Links-Rechts-Schlängel (L R L R) lassen sich gerade durchfahren und zählen nicht.
+      var nx = seq[(i + run) % n];
+      if (nx !== 'S' && nx !== seq[i]) {
+        var run2 = 0; while (run2 < n && seq[(i + run + run2) % n] === nx) run2++;
+        if (run >= 2 || run2 >= 2) combos++;
+      }
     }
-    return { longS: longS, changes: changes, hairpins: hairpins, sumSq: sumSq, cc: cc };
+    return { longS: longS, changes: changes, hairpins: hairpins, sumSq: sumSq, cc: cc, combos: combos, bends: bends };
   }
 
   /* Wertungen für die Priorisierung */
@@ -364,7 +372,8 @@ function createTrackCore() {
   }
   function scoreTech(seq) {
     var f = shapeFeatures(seq);
-    return 2 * f.changes + 3 * f.hairpins + f.cc - f.sumSq / 2;
+    // echte Kurvenkombinationen, Spitzkehren und 120°-Bögen zählen; einfache Schlängel und Geraden nicht
+    return 4 * f.combos + 3 * f.hairpins + f.bends - f.sumSq / 2;
   }
 
   function minRotation(s) {
@@ -514,7 +523,8 @@ function createTrackCore() {
     function apply(m) { stack.push(st); st = m; seq.push(m.type); used.add(key(m.a, m.b)); }
     function undo() { used.delete(key(st.a, st.b)); seq.pop(); st = stack.pop(); }
     return { expand: expand, apply: apply, undo: undo, depth: function () { return stack.length; },
-             lastCurve: function () { return st.lastC; } };
+             lastCurve: function () { return st.lastC; },
+             run: function () { return { t: st.runT, len: st.runLen }; } };
   }
 
   /* Vollständige Suche (Tiefensuche) */
@@ -567,9 +577,14 @@ function createTrackCore() {
         // meist Geraden zuerst, manchmal ganz zufällig (verhindert Festfahren)
         order = rnd() < 0.75 ? ['S'].concat(shuffle(['L', 'R'])) : shuffle(['S', 'L', 'R']);
       } else if (prefer === 'tech') {
-        // meist Gegenkurve zuerst (Richtungswechsel), Geraden zuletzt
-        var lc = sp.lastCurve(), opp = lc === 'R' ? 'L' : lc === 'L' ? 'R' : (rnd() < 0.5 ? 'L' : 'R');
-        order = rnd() < 0.75 ? [opp, opp === 'R' ? 'L' : 'R', 'S'] : shuffle(['S', 'L', 'R']);
+        // Kurvenkombinationen aufbauen: erst mind. 2 Kurven in eine Richtung, dann Gegenkurve; Geraden zuletzt
+        var ru = sp.run(), same, first;
+        if (ru.t === 'L' || ru.t === 'R') {
+          same = ru.t;
+          var opp = same === 'R' ? 'L' : 'R';
+          first = ru.len === 1 ? same : ru.len === 2 ? (rnd() < 0.5 ? same : opp) : opp;
+        } else first = rnd() < 0.5 ? 'L' : 'R';
+        order = rnd() < 0.75 ? [first, first === 'R' ? 'L' : 'R', 'S'] : shuffle(['S', 'L', 'R']);
       } else {
         order = rnd ? shuffle(['S', 'R', 'L']) : ['S', 'R', 'L'];
       }
@@ -762,7 +777,7 @@ function createTrackCore() {
     var f = core.shapeFeatures(seq);
     return { g: g, c: c, n: seq.length, bw: Math.min(bw, bh), bh: Math.max(bw, bh),
              longS: f.longS, changes: f.changes, hairpins: f.hairpins, aspect: Math.max(bw, bh) / Math.min(bw, bh),
-             fast: core.scoreFast(seq), tech: core.scoreTech(seq),
+             fast: core.scoreFast(seq), tech: core.scoreTech(seq), combos: f.combos,
              area: bw * bh, box: [minX, minY, maxX, maxY] };
   }
 
@@ -901,7 +916,8 @@ function createTrackCore() {
   function shapeText(r) {
     var k = $('sort').value;
     var score = k === 'fast' ? '<b>Schnell-Wertung ' + fmtScore(r.fast) + '</b><br>'
-              : k === 'tech' ? '<b>Technik-Wertung ' + fmtScore(r.tech) + '</b><br>' : '';
+              : k === 'tech' ? '<b>Technik-Wertung ' + fmtScore(r.tech) + '</b> · ' + r.combos +
+                               (r.combos === 1 ? ' Kurvenkombination' : ' Kurvenkombinationen') + '<br>' : '';
     return score + 'Längste Gerade ' + r.longS + ' · ' + r.changes + ' Richtungswechsel · ' + r.hairpins + (r.hairpins === 1 ? ' Kehre' : ' Kehren');
   }
 
@@ -1039,7 +1055,7 @@ function createTrackCore() {
   var CHAR_HINT = {
     '': '',
     fast: 'Bevorzugt lange Geraden und weite Bögen, vermeidet Spitzkehren und S-Kurven. Die Suche nutzt das Zeitlimit voll aus und behält die besten Strecken.',
-    tech: 'Bevorzugt Links-Rechts-Wechsel, Spitzkehren und enge Kurvenfolgen. Die Suche nutzt das Zeitlimit voll aus und behält die besten Strecken.'
+    tech: 'Bevorzugt Kurvenkombinationen (mind. zwei Kurven in eine Richtung, dann Gegenkurve) und Spitzkehren. Einfache Links-Rechts-Schlängel zählen nicht. Die Suche nutzt das Zeitlimit voll aus und behält die besten Strecken.'
   };
   function charValue() { var c = document.querySelector('input[name="char"]:checked'); return c ? c.value : ''; }
   function setChar(v) { var el = document.querySelector('input[name="char"][value="' + (v || '') + '"]'); if (el) el.checked = true; }
