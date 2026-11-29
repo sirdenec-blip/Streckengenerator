@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carrera Hybrid Streckengenerator v1.2</title>
+<style>
+  :root {
+    --bg: #111317; --panel: #1b1e24; --line: #2c313a; --text: #e8eaee; --muted: #9aa1ad;
+    --blue: #1f9be6; --red: #e3263f; --road: #2a2c31; --accent: #1f9be6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  header { padding: 18px 24px 8px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: .3px; }
+  h1 span { color: var(--red); }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  main { padding: 12px 24px 40px; display: grid; grid-template-columns: 330px 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; padding: 12px 16px 40px; } header { padding: 16px 16px 4px; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .panel h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 12px; }
+  .pieces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .piece { background: #15171c; border: 1px solid var(--line); border-radius: 8px; padding: 8px 6px; text-align: center; }
+  .piece svg { width: 70px; height: 70px; display: block; margin: 0 auto 4px; }
+  .piece label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  .piece input { width: 64px; text-align: center; font-size: 18px; font-weight: 600; }
+  input[type=number], select { background: #0e1014; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; font: inherit; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 10px 0; font-size: 14px; }
+  .row input[type=number] { width: 80px; }
+  .hint { color: var(--muted); font-size: 12px; margin: 2px 0 8px; }
+  details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .btns { display: flex; gap: 8px; margin-top: 14px; }
+  button { font: inherit; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; padding: 9px 14px; cursor: pointer; font-weight: 600; }
+  button.secondary { background: transparent; color: var(--text); border-color: var(--line); }
+  button:disabled { opacity: .45; cursor: default; }
+  #status { margin-top: 12px; font-size: 13px; color: var(--muted); min-height: 1.4em; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; font-size: 14px; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px; cursor: pointer; transition: border-color .15s; }
+  .card:hover { border-color: var(--accent); }
+  .card svg { width: 100%; height: 170px; display: block; }
+  .card { position: relative; }
+  .heart { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; padding: 4px; border: 0; border-radius: 50%;
+           background: rgba(17,19,23,.75); cursor: pointer; opacity: 0; transition: opacity .15s, transform .1s; }
+  .heart svg { width: 22px; height: 22px; display: block; }
+  .heart path { fill: none; stroke: #fff; stroke-width: 2; }
+  .heart.on path { fill: var(--red); stroke: var(--red); }
+  .card:hover .heart, .heart.on, .heart:focus-visible { opacity: 1; }
+  .heart:hover { transform: scale(1.12); }
+  .modal .heart { position: static; opacity: 1; margin-right: 6px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); padding: 8px 14px; }
+  .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+  .tabs .badge { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 6px; border-radius: 10px; background: var(--red); color: #fff; font-size: 12px; }
+  .ver { font-size: 13px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+  .card .meta { font-size: 12px; color: var(--muted); padding: 4px 4px 0; }
+  .card .meta b { color: var(--text); }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .modal.open { display: flex; }
+  .modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; max-width: 1100px; width: 100%; max-height: 94vh; overflow: auto; display: grid; grid-template-columns: 1fr 300px; gap: 16px; padding: 16px; }
+  @media (max-width: 860px) { .modal .box { grid-template-columns: 1fr; } }
+  #mSvg svg { width: 100%; height: min(78vh, 700px); }
+  .confirm .box { display: block; max-width: 380px; }
+  .confirm p { margin: 0 0 16px; }
+  .confirm .btns { justify-content: flex-end; margin-top: 0; }
+  button.danger { background: var(--red); border-color: var(--red); }
+  .confirm .box { max-width: 460px; }
+  h3.sub { font-size: 13px; margin: 14px 0 2px; color: var(--text); }
+  .minmax { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+  .minmax input[type=number] { width: 58px; }
+  .active-badge:not(:empty) { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; }
+  button.small { padding: 5px 10px; font-size: 13px; font-weight: 500; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; }
+  .seg label:first-of-type { border-radius: 5px 0 0 5px; }
+  .seg label:last-of-type { border-radius: 0 5px 5px 0; }
+  .seg label[data-tip] { position: relative; }
+  .seg label[data-tip]::after {
+    content: attr(data-tip); position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: 230px;
+    padding: 8px 10px; border-radius: 6px; background: #0e1014; border: 1px solid var(--line); color: var(--text);
+    font-size: 12px; line-height: 1.4; font-weight: 400; white-space: normal; box-shadow: 0 6px 20px rgba(0,0,0,.5);
+    opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none;
+  }
+  .seg label[data-tip]:hover::after, .seg input:focus-visible + label[data-tip]::after { opacity: 1; visibility: visible; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label { padding: 5px 10px; font-size: 13px; cursor: pointer; color: var(--muted); border-left: 1px solid var(--line); }
+  .seg label:first-of-type { border-left: 0; }
+  .seg input:checked + label { background: var(--accent); color: #fff; }
+  .seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
+  [data-char].hidden { display: none; }
+  #charHint:empty { display: none; }
+  .toast { position: fixed; right: 16px; bottom: 16px; z-index: 20; width: min(360px, calc(100vw - 32px)); background: var(--panel);
+           border: 1px solid var(--accent); border-radius: 10px; padding: 14px 16px; box-shadow: 0 8px 30px rgba(0,0,0,.5); display: none; }
+  .toast.open { display: block; }
+  .toast h4 { margin: 0 0 6px; font-size: 15px; }
+  .toast p { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+  .bar { height: 6px; border-radius: 3px; background: #0e1014; overflow: hidden; margin-bottom: 12px; }
+  .bar div { height: 100%; width: 0; background: var(--accent); transition: width .4s linear; }
+  .toast .btns { margin-top: 0; justify-content: flex-end; flex-wrap: wrap; }
+  details[open] summary { margin-bottom: 4px; }
+  .modal h3 { margin: 0 0 6px; }
+  .modal ol { padding-left: 0; list-style: none; margin: 8px 0; font-size: 14px; }
+  .modal li { padding: 3px 0; border-bottom: 1px solid var(--line); display: flex; gap: 8px; }
+  .modal li .n { color: var(--muted); min-width: 52px; }
+  .tag { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 12px; font-weight: 700; }
+  .tS { background: #3a3f48; } .tL { background: #2d4f8a; } .tR { background: #8a2d3c; }
+  .seq { font-family: ui-monospace, Consolas, monospace; word-break: break-all; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Carrera <span>Hybrid</span> · Streckengenerator <span class="ver">v1.2</span></h1>
+  <p>Findet geschlossene, kreuzungsfreie Strecken aus deinen vorhandenen Teilen.</p>
+</header>
+<main>
+  <section>
+    <div class="panel">
+      <h2>Vorhandene Teile</h2>
+      <div class="pieces">
+        <div class="piece"><svg id="icoS"></svg><label for="cntS">Gerade</label><input id="cntS" type="number" min="0" max="60" value="7"></div>
+        <div class="piece"><svg id="icoL"></svg><label for="cntL">60° Links</label><input id="cntL" type="number" min="0" max="60" value="4"></div>
+        <div class="piece"><svg id="icoR"></svg><label for="cntR">60° Rechts</label><input id="cntR" type="number" min="0" max="60" value="10"></div>
+      </div>
+      <p class="hint">Die Start-Gerade zählt als normale Gerade. Jede Strecke enthält mindestens eine Gerade, auf der der Start liegt.</p>
+
+      <div class="row"><label for="exact">Möglichst alle Teile verbauen</label><input id="exact" type="checkbox" checked></div>
+      <p class="hint">Sucht zuerst Strecken mit allen Teilen. Gibt es keine, wird schrittweise mit einem Teil weniger gesucht, bis Strecken gefunden werden.</p>
+      <div class="row"><label for="minPieces">Mindestens Teile pro Strecke</label><input id="minPieces" type="number" min="6" value="12"></div>
+
+      <div class="row"><span>Fahrcharakter</span>
+        <div class="seg" role="radiogroup" aria-label="Fahrcharakter">
+          <input type="radio" name="char" id="charAny" value="" checked><label for="charAny">Egal</label>
+          <input type="radio" name="char" id="charFast" value="fast"><label for="charFast" data-tip="Bevorzugt Strecken mit langen Geraden und weiten Bögen. Spitzkehren und Links-Rechts-Wechsel werden vermieden.">Schnell</label>
+          <input type="radio" name="char" id="charTech" value="tech"><label for="charTech" data-tip="Bevorzugt kurvige Strecken mit vielen Links-Rechts-Wechseln und Spitzkehren. Lange Geraden werden vermieden.">Technisch</label>
+        </div>
+      </div>
+      <p class="hint" id="charHint"></p>
+
+      <details id="adv">
+        <summary>Erweiterte Einstellungen <span id="advActive" class="active-badge"></span></summary>
+        <p class="hint">Alle Felder sind optional – leer bedeutet „egal“. Gesetzte Werte gelten schon bei der Suche, d. h. jedes Ergebnis erfüllt sie.</p>
+
+        <h3 class="sub">Raumgröße</h3>
+        <div class="row"><label for="roomW">Max. Breite (m)</label><input id="roomW" class="adv" type="number" min="0" step="0.05" placeholder="egal"></div>
+        <div class="row"><label for="roomH">Max. Länge (m)</label><input id="roomH" class="adv" type="number" min="0" step="0.05" placeholder="egal"></div>
+
+        <h3 class="sub">Fahrcharakter</h3>
+        <div class="row" data-char="fast"><label for="minLongS">Längste Gerade mind. (Teile)</label><input id="minLongS" class="adv" type="number" min="1" placeholder="egal"></div>
+        <div class="row" data-char="tech"><label>Richtungswechsel</label><span class="minmax"><input id="minChanges" class="adv" type="number" min="0" placeholder="min"> – <input id="maxChanges" class="adv" type="number" min="0" placeholder="max"></span></div>
+        <p class="hint" data-char="tech">Wechsel zwischen Links- und Rechtskurve. Wenige = flüssiger Rundkurs, viele = kurvig/technisch.</p>
+        <div class="row" data-char="tech"><label>Kehren (180°)</label><span class="minmax"><input id="minHairpins" class="adv" type="number" min="0" placeholder="min"> – <input id="maxHairpins" class="adv" type="number" min="0" placeholder="max"></span></div>
+        <p class="hint" data-char="tech">Kehre = mindestens 3 gleiche Kurven direkt hintereinander.</p>
+
+        <h3 class="sub">Suche</h3>
+        <div class="row"><label for="maxResults">Max. Ergebnisse</label><input id="maxResults" type="number" min="1" value="2000"></div>
+        <div class="row"><label for="timeLimit">Zeitlimit (Sekunden)</label><input id="timeLimit" type="number" min="1" value="15"></div>
+        <div class="row"><label for="random">Zufällige Suchreihenfolge</label><input id="random" type="checkbox" checked></div>
+        <p class="hint">Bei vielen Teilen gibt es sehr viele Möglichkeiten – die Suche stoppt beim Zeitlimit. Mit Zufallsreihenfolge bekommst du bei jedem Lauf andere Vorschläge.</p>
+        <button class="secondary small" id="advReset" type="button">Kriterien zurücksetzen</button>
+      </details>
+
+      <div class="btns">
+        <button id="go">Strecken suchen</button>
+        <button id="stop" class="secondary" disabled>Abbrechen</button>
+      </div>
+      <div id="status"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="tabs">
+      <button id="tabSearch" class="active">Suchergebnisse</button>
+      <button id="tabFavs">Favoriten<span class="badge" id="favCount">0</span></button>
+    </div>
+    <div class="toolbar">
+      <span id="count">Noch keine Suche gestartet.</span>
+      <label>Sortieren:
+        <select id="sort">
+          <optgroup label="Teile">
+            <option value="pieces" selected>Meiste Teile</option>
+          </optgroup>
+          <optgroup label="Platz">
+            <option value="compact">Kleinste Fläche</option>
+            <option value="square">Am quadratischsten</option>
+            <option value="narrow">Am schmalsten</option>
+          </optgroup>
+          <optgroup label="Fahrcharakter">
+            <option value="fast">Am schnellsten</option>
+            <option value="tech">Am technischsten</option>
+            <option value="longS">Längste Gerade</option>
+            <option value="technical">Kurvenreich (viele Richtungswechsel)</option>
+            <option value="flowing">Flüssig (wenige Richtungswechsel)</option>
+            <option value="hairpins">Meiste Kehren (180°)</option>
+          </optgroup>
+        </select>
+      </label>
+    </div>
+    <div id="results" class="grid"></div>
+  </section>
+</main>
+
+<div class="modal" id="modal">
+  <div class="box">
+    <div id="mSvg"></div>
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:start">
+        <h3 id="mTitle"></h3>
+        <div style="display:flex;align-items:center"><span id="mHeart"></span><button class="secondary" id="mClose">✕</button></div>
+      </div>
+      <div id="mInfo"></div>
+      <h4 style="margin:14px 0 0">Bauanleitung (ab Start-Gerade, in Fahrtrichtung)</h4>
+      <ol id="mList"></ol>
+      <div class="seq" id="mSeq"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <h4>Die Suche läuft noch …</h4>
+  <p id="toastText"></p>
+  <div class="bar"><div id="toastBar"></div></div>
+  <div class="btns">
+    <button class="secondary small" id="toastHide">Weiter warten</button>
+    <button class="small" id="toastStop">Jetzt beenden &amp; Ergebnisse zeigen</button>
+  </div>
+</div>
+
+<div class="modal confirm" id="tlDialog" role="dialog" aria-modal="true">
+  <div class="box">
+    <h3>Suche wird voraussichtlich länger dauern</h3>
+    <p id="tlText"></p>
+    <div class="btns" style="flex-wrap:wrap">
+      <button class="secondary" id="tlCancel">Abbrechen</button>
+      <button class="secondary" id="tlKeep"></button>
+      <button id="tlUse"></button>
+    </div>
+  </div>
+</div>
+
+<div class="modal confirm" id="confirm" role="dialog" aria-modal="true">
+  <div class="box">
+    <h3>Favorit entfernen?</h3>
+    <p>Diese Strecke wird aus deinen Favoriten entfernt.</p>
+    <div class="btns">
+      <button class="secondary" id="cNo">Abbrechen</button>
+      <button class="danger" id="cYes">Entfernen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/*
+ * Carrera Hybrid – Streckengenerator: Geometrie + Suche
+ *
+ * Geometriemodell (aus dem Screenshot des App-Editors ausgemessen):
+ *  - Jedes Streckenteil belegt genau EINE Wabe (Sechseck) eines Wabengitters.
+ *    Abstand gegenüberliegender Sechseck-Kanten = Länge einer Geraden = 1 Einheit.
+ *  - Teile werden in der Mitte der Sechseck-Kanten verbunden, Fahrtrichtungen
+ *    gibt es daher nur in 60°-Schritten (6 Richtungen).
+ *  - Gerade (S):  von einer Kante zur gegenüberliegenden.
+ *  - 60°-Kurve:   von einer Kante zur übernächsten, Radius (Mitte) = √3/2.
+ *  - Kreuzungsfrei  <=>  keine Wabe wird doppelt belegt.
+ *  - Geschlossen    <=>  man kommt mit der Startrichtung wieder in die Startwabe.
+ *
+ * Kodierung einer Strecke: String aus 'S' (Gerade), 'L' (60° Links),
+ * 'R' (60° Rechts) in Fahrtrichtung.
+ */
+function createTrackCore() {
+  'use strict';
+  var SQ3 = Math.sqrt(3);
+  var RADIUS = SQ3 / 2;
+  // Nachbar-Waben (axiale Koordinaten) in Richtung k = k*60° im Uhrzeigersinn ab "Norden"
+  var D = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+  var TURN = { S: 0, R: 1, L: -1 };
+  // Prüf-Ausrichtungen für den Platzbedarf: 0°, 30°, … 150° (90° = Breite/Länge getauscht)
+  var ANG = [0, 30, 60, 90, 120, 150].map(function (d) { var p = d * Math.PI / 180; return [Math.cos(p), Math.sin(p)]; });
+  // Ein Wabenmittelpunkt liegt höchstens 0,25 weiter außen als die Mittellinie in dieser Wabe
+  var CELL_SLACK = 0.5;
+
+  function mod6(k) { return ((k % 6) + 6) % 6; }
+  function hv(t) { var a = t * Math.PI / 3; return [Math.sin(a), Math.cos(a)]; }
+  function cell2xy(a, b) { return [b * SQ3 / 2, a + b * 0.5]; }
+  function hexDist(a, b) { return (Math.abs(a) + Math.abs(b) + Math.abs(a + b)) / 2; }
+
+  function piecePoints(type, cx, cy, k, n) {
+    var pts = [], e = hv(k), x = cx - e[0] / 2, y = cy - e[1] / 2, i, u, w, c;
+    for (i = 0; i <= n; i++) {
+      u = i / n;
+      if (type === 'S') {
+        pts.push({ x: x + e[0] * u, y: y + e[1] * u, h: k });
+      } else if (type === 'R') {
+        c = hv(k + 1.5); w = hv(k - 1.5 + u);
+        pts.push({ x: x + (c[0] + w[0]) * RADIUS, y: y + (c[1] + w[1]) * RADIUS, h: k + u });
+      } else {
+        c = hv(k - 1.5); w = hv(k + 1.5 - u);
+        pts.push({ x: x + (c[0] + w[0]) * RADIUS, y: y + (c[1] + w[1]) * RADIUS, h: k - u });
+      }
+    }
+    return pts;
+  }
+
+  function geometry(seq, dense) {
+    dense = dense || 12;
+    var a = 0, b = 0, k = 0, pieces = [], line = [];
+    for (var i = 0; i < seq.length; i++) {
+      var t = seq[i], c = cell2xy(a, b);
+      var pts = piecePoints(t, c[0], c[1], k, t === 'S' ? 2 : dense);
+      var mid = piecePoints(t, c[0], c[1], k, 2)[1];
+      pieces.push({ type: t, x: pts[0].x, y: pts[0].y, h: k, cx: c[0], cy: c[1], mid: mid, pts: pts });
+      for (var j = (i === 0 ? 0 : 1); j < pts.length; j++) line.push(pts[j]);
+      k = mod6(k + TURN[t]); a += D[k][0]; b += D[k][1];
+    }
+    return { pieces: pieces, line: line, closed: a === 0 && b === 0 && k === 0 };
+  }
+
+  /* Ausdehnung der Mittellinie in den 6 Prüf-Ausrichtungen: [[breite, höhe], …] */
+  function extents(seq) {
+    var line = geometry(seq, 8).line;
+    return ANG.map(function (cs) {
+      var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (var i = 0; i < line.length; i++) {
+        var p = line[i], x = p.x * cs[0] + p.y * cs[1], y = -p.x * cs[1] + p.y * cs[0];
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+      return [x1 - x0, y1 - y0];
+    });
+  }
+  function fitsRoom(ext, room) {
+    for (var j = 0; j < ext.length; j++) {
+      var w = ext[j][0], h = ext[j][1];
+      if ((w <= room.w + 1e-9 && h <= room.h + 1e-9) || (w <= room.h + 1e-9 && h <= room.w + 1e-9)) return true;
+    }
+    return false;
+  }
+
+  /* Form-Kennzahlen: längste Geraden-Folge, Richtungswechsel, Kehren (≥3 gleiche Kurven in Folge) */
+  function shapeFeatures(seq) {
+    var n = seq.length, i;
+    var longS = 0;
+    for (i = 0; i < n; i++) {
+      if (seq[i] !== 'S' || seq[(i - 1 + n) % n] === 'S') continue;
+      var len = 0; while (len < n && seq[(i + len) % n] === 'S') len++;
+      if (len > longS) longS = len;
+    }
+    var cv = seq.replace(/S/g, ''), m = cv.length, changes = 0;
+    for (i = 0; i < m; i++) if (cv[i] !== cv[(i + 1) % m]) changes++;
+    var hairpins = 0, sumSq = 0, cc = 0;
+    for (i = 0; i < n; i++) {
+      var prev = seq[(i - 1 + n) % n];
+      if (seq[i] !== 'S' && prev !== 'S') cc++;           // Kurve direkt nach Kurve (eng)
+      if (seq[i] === prev) continue;
+      var run = 0; while (run < n && seq[(i + run) % n] === seq[i]) run++;
+      if (seq[i] === 'S') sumSq += run * run;                // lange Geraden zählen überproportional
+      else if (run >= 3) hairpins++;
+    }
+    return { longS: longS, changes: changes, hairpins: hairpins, sumSq: sumSq, cc: cc };
+  }
+
+  /* Wertungen für die Priorisierung */
+  function scoreFast(seq) {
+    var f = shapeFeatures(seq);
+    return f.sumSq - 3 * f.hairpins - 2 * f.changes - f.cc;
+  }
+  function scoreTech(seq) {
+    var f = shapeFeatures(seq);
+    return 2 * f.changes + 3 * f.hairpins + f.cc - f.sumSq / 2;
+  }
+
+  function minRotation(s) {
+    var best = s, n = s.length;
+    for (var i = 1; i < n; i++) {
+      var r = s.slice(i) + s.slice(0, i);
+      if (r < best) best = r;
+    }
+    return best;
+  }
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  /* Lässt sich mit "slots" weiteren Teilen (aus s,l,r) die Netto-Drehung t auf ±6 bringen? */
+  function slotsFeasible(t, s, l, r, slots, needS) {
+    for (var T = -6; T <= 6; T += 12) {
+      var d = T - t, e = Math.abs(d);
+      var more = d >= 0 ? r : l, less = d >= 0 ? l : r;
+      var free = slots - e - (needS ? 1 : 0);
+      if (free < 0) continue;
+      var xlo = Math.max(0, Math.ceil((slots - e - s) / 2));
+      var xhi = Math.min(less, more - e, Math.floor(free / 2));
+      if (xlo <= xhi) return true;
+    }
+    return false;
+  }
+
+  /*
+   * Suchraum mit allen Regeln. Wird von der vollständigen Suche (DFS) und der
+   * Aufwandsschätzung (Zufallsproben) gemeinsam benutzt.
+   * opt: { S, L, R, targetN?, minPieces,
+   *        room?: {w, h}      erlaubte Ausdehnung der Mittellinie (Einheiten)
+   *        cons?: {minLongS, minChanges, maxChanges, minHairpins, maxHairpins} }
+   */
+  function makeSpace(opt) {
+    var maxS = opt.S | 0;
+    var targetN = opt.targetN || 0;
+    var minPieces = Math.max(6, opt.minPieces | 0);
+    var room = opt.room || null;
+    var cons = opt.cons || {};
+    var maxCh = cons.maxChanges, maxHp = cons.maxHairpins;
+    var used = new Set();
+    function key(a, b) { return (a + 1024) * 4096 + (b + 1024); }
+    var seq = [], stack = [];
+
+    function bbInit() {
+      var bb = new Float64Array(24);
+      for (var j = 0; j < 6; j++) { bb[j * 4] = bb[j * 4 + 2] = 0; bb[j * 4 + 1] = bb[j * 4 + 3] = 0; }
+      return bb;
+    }
+    // Zustand der aktuellen (noch leeren) Wabe
+    var st = { a: 0, b: 0, k: 0, t: 0, s: maxS, l: opt.L | 0, r: opt.R | 0, idx: 0,
+               lastC: '', firstC: '', ch: 0, runT: '', runLen: 0, runAt0: true, hp: 0, bb: room ? bbInit() : null };
+    used.add(key(0, 0));
+
+    function headingOk(t, s, l, r, idx) {
+      var needS = s === maxS;
+      if (targetN) return slotsFeasible(t, s, l, r, targetN - idx, needS);
+      if (needS && !s) return false;
+      for (var T = -6; T <= 6; T += 12) {
+        var d = T - t;
+        if (d >= 0 ? r >= d : l >= -d) return true;
+      }
+      return false;
+    }
+
+    function finalOk(str) {
+      if (minRotation(str) !== str) return false;
+      if (cons.minLongS || cons.minChanges || maxCh !== undefined || cons.minHairpins || maxHp !== undefined) {
+        var f = shapeFeatures(str);
+        if (cons.minLongS && f.longS < cons.minLongS) return false;
+        if (cons.minChanges && f.changes < cons.minChanges) return false;
+        if (maxCh !== undefined && f.changes > maxCh) return false;
+        if (cons.minHairpins && f.hairpins < cons.minHairpins) return false;
+        if (maxHp !== undefined && f.hairpins > maxHp) return false;
+      }
+      if (room && !fitsRoom(extents(str), room)) return false;
+      return true;
+    }
+
+    /* Mögliche Züge im aktuellen Zustand. order: Reihenfolge der Teiletypen.
+       Liefert { moves: [neue Zustände], closes: [fertige Strecken] } */
+    function expand(order) {
+      var moves = [], closes = [], s = st, idx = s.idx;
+      for (var oi = 0; oi < 3; oi++) {
+        var type = order[oi];
+        var s2 = s.s, l2 = s.l, r2 = s.r;
+        if (type === 'S') { if (!s2) continue; s2--; }
+        else if (type === 'R') { if (!r2) continue; r2--; }
+        else { if (!l2) continue; l2--; }
+        // Kanonische Form: beginnt mit dem kleinsten Symbol (L < R < S)
+        if (idx === 0 && type === 'S') continue;
+        if (type === 'L' && seq[0] === 'R') continue;
+        var k2 = mod6(s.k + TURN[type]), t2 = s.t + TURN[type];
+        var a2 = s.a + D[k2][0], b2 = s.b + D[k2][1];
+        var rem = targetN ? Math.min(s2 + l2 + r2, targetN - idx - 1) : s2 + l2 + r2;
+        if (a2 === 0 && b2 === 0) {
+          var n = idx + 1;
+          if (k2 === 0 && (t2 === 6 || t2 === -6) && n >= minPieces && (!targetN || n === targetN) && s2 < maxS) {
+            var str = seq.join('') + type;
+            if (finalOk(str)) closes.push(str);
+          }
+          continue;
+        }
+        if (rem === 0) continue;
+        if (idx + 1 + rem < minPieces) continue;
+        if (hexDist(a2, b2) > rem) continue;
+        if (!headingOk(t2, s2, l2, r2, idx + 1)) continue;
+        if (used.has(key(a2, b2))) continue;
+        // Richtungswechsel / Kehren (nur sichere Untergrenzen)
+        var lastC = s.lastC, ch = s.ch, firstC = s.firstC;
+        if (type !== 'S') { if (lastC && lastC !== type) ch++; lastC = type; if (!firstC) firstC = type; }
+        if (maxCh !== undefined && ch > maxCh) continue;
+        var runT = s.runT, runLen = s.runLen, runAt0 = s.runAt0, hp = s.hp;
+        if (type === runT) runLen++;
+        else {
+          if (runT && runT !== 'S' && runLen >= 3 && !runAt0) hp++;
+          runAt0 = (idx === 0); runT = type; runLen = 1;
+        }
+        if (maxHp !== undefined && hp > maxHp) continue;
+        // Raum: Wabenmittelpunkte (mit Sicherheitsabstand) müssen in mind. einer Ausrichtung passen
+        var bb = null;
+        if (room) {
+          bb = s.bb.slice(0);
+          var p = cell2xy(a2, b2), ok = false;
+          for (var j = 0; j < 6; j++) {
+            var x = p[0] * ANG[j][0] + p[1] * ANG[j][1], y = -p[0] * ANG[j][1] + p[1] * ANG[j][0], o = j * 4;
+            if (x < bb[o]) bb[o] = x; if (x > bb[o + 1]) bb[o + 1] = x;
+            if (y < bb[o + 2]) bb[o + 2] = y; if (y > bb[o + 3]) bb[o + 3] = y;
+            var w = bb[o + 1] - bb[o] - CELL_SLACK, h = bb[o + 3] - bb[o + 2] - CELL_SLACK;
+            if ((w <= room.w && h <= room.h) || (w <= room.h && h <= room.w)) ok = true;
+          }
+          if (!ok) continue;
+        }
+        moves.push({ type: type, a: a2, b: b2, k: k2, t: t2, s: s2, l: l2, r: r2, idx: idx + 1,
+                     lastC: lastC, firstC: firstC, ch: ch, runT: runT, runLen: runLen, runAt0: runAt0, hp: hp, bb: bb });
+      }
+      return { moves: moves, closes: closes };
+    }
+    function apply(m) { stack.push(st); st = m; seq.push(m.type); used.add(key(m.a, m.b)); }
+    function undo() { used.delete(key(st.a, st.b)); seq.pop(); st = stack.pop(); }
+    return { expand: expand, apply: apply, undo: undo, depth: function () { return stack.length; },
+             lastCurve: function () { return st.lastC; } };
+  }
+
+  /* Vollständige Suche (Tiefensuche) */
+  function solve(opt, onProgress) {
+    var maxResults = opt.maxResults || 500;
+    var deadline = opt.deadline || (Date.now() + (opt.timeLimitMs || 15000));
+    // Priorisierung: statt der ersten werden die besten maxResults Strecken behalten
+    var prefer = opt.prefer, scoreF = prefer === 'fast' ? scoreFast : prefer === 'tech' ? scoreTech : null;
+    var rnd = (opt.random || scoreF) ? mulberry32(opt.seed || (Date.now() & 0xffffffff)) : null;
+    var sp, results = [], nodes = 0, stopped = false, reason = 'complete';
+    var passes = !!rnd; // zufällige Suche: in mehreren gestreuten Durchläufen
+    var seen = passes ? new Set() : null, foundTotal = 0, lastProg = Date.now();
+    var passEnd = deadline, passStopped = false;
+
+    function prune() {
+      if (!scoreF) return;
+      results.sort(function (a, b) { return b.v - a.v; });
+      if (results.length > maxResults) results.length = maxResults;
+    }
+    function snapshot() { if (!scoreF) return results.slice(); prune(); return results.map(function (r) { return r.s; }); }
+    function addResult(s) {
+      if (seen) { if (seen.has(s)) return; seen.add(s); }
+      foundTotal++;
+      if (!scoreF) {
+        results.push(s);
+        if (results.length >= maxResults) { stopped = true; reason = 'limit'; }
+        return;
+      }
+      results.push({ s: s, v: scoreF(s) });
+      if (results.length >= maxResults * 2) prune();
+    }
+    function shuffle(a) {
+      for (var q = a.length - 1; q > 0; q--) { var z = Math.floor(rnd() * (q + 1)); var tmp = a[q]; a[q] = a[z]; a[z] = tmp; }
+      return a;
+    }
+
+    function dfs() {
+      nodes++;
+      if ((nodes & 8191) === 0) {
+        var now = Date.now();
+        if (now > deadline) { stopped = true; reason = 'time'; return; }
+        if (now > passEnd) { passStopped = true; return; }
+        if (onProgress && now - lastProg > 1000) {
+          lastProg = now;
+          onProgress({ nodes: nodes, found: foundTotal, results: snapshot() });
+        }
+      }
+      var order;
+      if (prefer === 'fast') {
+        // meist Geraden zuerst, manchmal ganz zufällig (verhindert Festfahren)
+        order = rnd() < 0.75 ? ['S'].concat(shuffle(['L', 'R'])) : shuffle(['S', 'L', 'R']);
+      } else if (prefer === 'tech') {
+        // meist Gegenkurve zuerst (Richtungswechsel), Geraden zuletzt
+        var lc = sp.lastCurve(), opp = lc === 'R' ? 'L' : lc === 'L' ? 'R' : (rnd() < 0.5 ? 'L' : 'R');
+        order = rnd() < 0.75 ? [opp, opp === 'R' ? 'L' : 'R', 'S'] : shuffle(['S', 'L', 'R']);
+      } else {
+        order = rnd ? shuffle(['S', 'R', 'L']) : ['S', 'R', 'L'];
+      }
+      var ex = sp.expand(order);
+      for (var c = 0; c < ex.closes.length; c++) {
+        addResult(ex.closes[c]);
+        if (stopped) return;
+      }
+      for (var i = 0; i < ex.moves.length; i++) {
+        sp.apply(ex.moves[i]);
+        dfs();
+        sp.undo();
+        if (stopped || passStopped) return;
+      }
+    }
+
+    if (!passes) { sp = makeSpace(opt); dfs(); }
+    else {
+      // Viele kurze, zufällig gewichtete Durchläufe statt einer langen Tiefensuche:
+      // so wird der ganze Suchraum gestreut abgedeckt. Ist ein Durchlauf komplett, ist alles durchsucht.
+      var passMs = 250;
+      while (!stopped) {
+        sp = makeSpace(opt); passStopped = false;
+        passEnd = Math.min(deadline, Date.now() + passMs);
+        dfs();
+        if (!passStopped && !stopped) { reason = 'complete'; break; }
+        passMs = Math.min(passMs * 1.5, 4000);
+      }
+    }
+    return { results: snapshot(), nodes: nodes, reason: reason, found: foundTotal };
+  }
+
+  /* Knuth-Schätzer: Größe des Suchbaums und Anzahl Lösungen per Zufallsproben */
+  function estimate(opt, budgetMs) {
+    var sp = makeSpace(opt), rnd = mulberry32(12345), end = Date.now() + budgetMs;
+    var probes = 0, nodeSum = 0, solSum = 0, ORDER = ['S', 'R', 'L'];
+    while (Date.now() < end || probes < 20) {
+      var w = 1;
+      while (true) {
+        nodeSum += w;
+        var ex = sp.expand(ORDER);
+        solSum += w * ex.closes.length;
+        if (!ex.moves.length) break;
+        var m = ex.moves[Math.floor(rnd() * ex.moves.length)];
+        w *= ex.moves.length;
+        sp.apply(m);
+      }
+      while (sp.depth()) sp.undo();
+      probes++;
+      if (probes > 200000) break;
+    }
+    return { nodes: nodeSum / probes, sols: solSum / probes, probes: probes };
+  }
+
+  /* "Möglichst alle Teile": von der vollen Teilezahl abwärts suchen */
+  function levels(opt) {
+    var S = opt.S | 0, L = opt.L | 0, R = opt.R | 0, out = [];
+    for (var N = S + L + R; N >= Math.max(6, opt.minPieces | 0); N--) if (slotsFeasible(0, S, L, R, N, true)) out.push(N);
+    return out;
+  }
+  function solveMax(opt, onProgress) {
+    var total = (opt.S | 0) + (opt.L | 0) + (opt.R | 0);
+    var deadline = Date.now() + (opt.timeLimitMs || 15000), nodes = 0, lv = levels(opt);
+    for (var i = 0; i < lv.length; i++) {
+      var N = lv[i];
+      if (onProgress) onProgress({ nodes: nodes, found: 0, N: N });
+      var o = {}; for (var p in opt) o[p] = opt[p];
+      o.targetN = N; o.deadline = deadline;
+      var res = solve(o, function (pr) {
+        if (onProgress) onProgress({ nodes: nodes + pr.nodes, found: pr.found, N: N, results: pr.results, total: total });
+      });
+      nodes += res.nodes;
+      if (res.results.length || res.reason !== 'complete') {
+        return { results: res.results, nodes: nodes, reason: res.reason, N: N, total: total, found: res.found };
+      }
+    }
+    return { results: [], nodes: nodes, reason: 'complete', N: 0, total: total, found: 0 };
+  }
+
+  /* Geschätzte Suchdauer in Sekunden (für die Zeitlimit-Warnung) */
+  function estimateSeconds(opt, nodesPerMs) {
+    var maxResults = opt.maxResults || 500, total = 0, budget = 250, maxLevels = 8;
+    function need(e) { return e.sols >= 0.5 ? Math.min(e.nodes, e.nodes * maxResults / e.sols) : e.nodes; }
+    if (!opt.exact) { total = need(estimate(opt, budget * 2)); }
+    else {
+      var lv = levels(opt), found = false;
+      for (var i = 0; i < lv.length && i < maxLevels; i++) {
+        var o = {}; for (var p in opt) o[p] = opt[p];
+        o.targetN = lv[i];
+        var e = estimate(o, budget);
+        total += need(e);
+        if (e.sols >= 0.5) { found = true; break; }
+      }
+      if (!found) total *= 2; // es müssen noch weitere Stufen durchsucht werden
+    }
+    return total / Math.max(1, nodesPerMs) / 1000;
+  }
+
+  return {
+    solve: solve, solveMax: solveMax, estimateSeconds: estimateSeconds,
+    geometry: geometry, minRotation: minRotation, shapeFeatures: shapeFeatures, extents: extents,
+    scoreFast: scoreFast, scoreTech: scoreTech,
+    RADIUS: RADIUS, hv: hv
+  };
+}
+</script>
+<script>
+(function () {
+  var core = createTrackCore();
+  var $ = function (id) { return document.getElementById(id); };
+  var NAMES = { S: 'Gerade', L: '60° Links', R: '60° Rechts' };
+  var LETTER = { S: 'G', L: 'L', R: 'R' };
+  // Maße aus dem App-Editor kalibriert (Beispielstrecke dort: 1,75 m × 3,59 m)
+  var PIECE_M = 0.4311;   // Länge einer Geraden = Wabenbreite
+  var ROAD_M = 0.2566;    // Breite der Fahrbahn inkl. Bordsteine
+  var results = [];
+  var worker = null;
+
+  /* ---------- Einstellungen merken ---------- */
+  var FIELDS = ['cntS', 'cntL', 'cntR', 'exact', 'minPieces', 'maxResults', 'timeLimit', 'random',
+                'roomW', 'roomH', 'minLongS', 'minChanges', 'maxChanges', 'minHairpins', 'maxHairpins'];
+  try {
+    var saved = JSON.parse(localStorage.getItem('chsg-settings') || '{}');
+    FIELDS.forEach(function (f) {
+      if (saved[f] === undefined) return;
+      if ($(f).type === 'checkbox') $(f).checked = saved[f]; else $(f).value = saved[f];
+    });
+  } catch (e) {}
+  function saveSettings() {
+    var o = {};
+    FIELDS.forEach(function (f) { o[f] = $(f).type === 'checkbox' ? $(f).checked : $(f).value; });
+    o.char = charValue();
+    try { localStorage.setItem('chsg-settings', JSON.stringify(o)); } catch (e) {}
+  }
+
+  function num(id, def) { var v = parseFloat($(id).value); return isNaN(v) ? def : v; }
+  function roadWidthUnits() { return ROAD_M / PIECE_M; }
+
+  /* Strecke so drehen, dass sie auf einer Geraden startet:
+     auf der längsten Geraden-Folge, möglichst in deren Mitte. */
+  function startOnStraight(seq) {
+    var n = seq.length, best = -1, bestLen = 0;
+    for (var i = 0; i < n; i++) {
+      if (seq[i] !== 'S' || seq[(i - 1 + n) % n] === 'S') continue; // Beginn einer Geraden-Folge
+      var len = 0; while (len < n && seq[(i + len) % n] === 'S') len++;
+      if (len > bestLen) { bestLen = len; best = i; }
+    }
+    if (best < 0) return seq;
+    var st = (best + Math.floor((bestLen - 1) / 2)) % n;
+    return seq.slice(st) + seq.slice(0, st);
+  }
+
+  /* ---------- Darstellung ---------- */
+  function fmt(x, d) { return x.toFixed(d === undefined ? 2 : d).replace('.', ','); }
+
+  function edgeLine(line, off) {
+    return line.map(function (p) {
+      var n = core.hv(p.h - 1.5); // linke Normale
+      return [p.x + n[0] * off, -(p.y + n[1] * off)];
+    });
+  }
+  function polyStr(pts) { return pts.map(function (p) { return p[0].toFixed(3) + ',' + p[1].toFixed(3); }).join(' '); }
+
+  /* room (optional, in m): Ausrichtung bevorzugen, in der die Strecke in den Raum passt */
+  function stats(seq, room) {
+    var g = core.geometry(seq, 16), ru = roadWidthUnits();
+    // Strecke so drehen (in 30°-Schritten), dass der Platzbedarf minimal ist, im Querformat
+    var best = null, ext = core.extents(seq);
+    for (var j = 0; j < 6; j++) {
+      var fw = (ext[j][0] + ru) * PIECE_M, fh = (ext[j][1] + ru) * PIECE_M, ar = fw * fh;
+      var fits = !room || (fw <= room.w + 1e-6 && fh <= room.h + 1e-6) || (fw <= room.h + 1e-6 && fh <= room.w + 1e-6);
+      var cand = { ar: ar, fits: fits, deg: fh > fw ? j * 30 + 90 : j * 30 };
+      if (!best || (cand.fits && !best.fits) || (cand.fits === best.fits && ar < best.ar - 1e-9)) best = cand;
+    }
+    var ph2 = best.deg * Math.PI / 180, c2 = Math.cos(ph2), s2 = Math.sin(ph2);
+    function rot(p) { var x = p.x * c2 + p.y * s2, y = -p.x * s2 + p.y * c2; p.x = x; p.y = y; p.h += best.deg / 60; }
+    g.line.forEach(rot);
+    g.pieces.forEach(function (p) { rot(p); rot(p.mid); });
+    var w = roadWidthUnits() / 2, L = PIECE_M;
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    [edgeLine(g.line, w), edgeLine(g.line, -w)].forEach(function (pts) {
+      pts.forEach(function (p) {
+        if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
+        if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
+      });
+    });
+    var c = { S: 0, L: 0, R: 0 };
+    for (var i = 0; i < seq.length; i++) c[seq[i]]++;
+    var bw = (maxX - minX) * L, bh = (maxY - minY) * L;
+    var f = core.shapeFeatures(seq);
+    return { g: g, c: c, n: seq.length, bw: Math.min(bw, bh), bh: Math.max(bw, bh),
+             longS: f.longS, changes: f.changes, hairpins: f.hairpins, aspect: Math.max(bw, bh) / Math.min(bw, bh),
+             fast: core.scoreFast(seq), tech: core.scoreTech(seq),
+             area: bw * bh, box: [minX, minY, maxX, maxY] };
+  }
+
+  function trackSvg(seq, st, opts) {
+    opts = opts || {};
+    var g = st.g, w = roadWidthUnits(), pad = 0.4;
+    var b = st.box;
+    var vb = [b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad];
+    var center = g.line.map(function (p) { return [p.x, -p.y]; });
+    var left = edgeLine(g.line, w / 2), right = edgeLine(g.line, -w / 2);
+    var lw = w * 0.09;
+    var s = '<svg viewBox="' + vb.map(function (v) { return v.toFixed(3); }).join(' ') + '" xmlns="http://www.w3.org/2000/svg">';
+    s += '<polygon points="' + polyStr(center) + '" fill="none" stroke="var(--road)" stroke-width="' + w.toFixed(3) + '" stroke-linejoin="round"/>';
+    // Start-Gerade heller hervorheben
+    s += '<polyline points="' + polyStr(g.pieces[0].pts.map(function (p) { return [p.x, -p.y]; })) + '" fill="none" stroke="#4b505a" stroke-width="' + (w * 0.98).toFixed(3) + '"/>';
+    // Bordsteine: links blau, rechts rot (wie in der App)
+    s += '<polygon points="' + polyStr(left) + '" fill="none" stroke="var(--blue)" stroke-width="' + lw.toFixed(3) + '"/>';
+    s += '<polygon points="' + polyStr(left) + '" fill="none" stroke="#fff" stroke-width="' + lw.toFixed(3) + '" stroke-dasharray="' + (lw * 1.5).toFixed(3) + '"/>';
+    s += '<polygon points="' + polyStr(right) + '" fill="none" stroke="var(--red)" stroke-width="' + lw.toFixed(3) + '"/>';
+    s += '<polygon points="' + polyStr(right) + '" fill="none" stroke="#fff" stroke-width="' + lw.toFixed(3) + '" stroke-dasharray="' + (lw * 1.5).toFixed(3) + '"/>';
+    // Stoßkanten der Teile; die Startlinie liegt am vorderen Ende der Start-Geraden (= Beginn von Teil 2)
+    g.pieces.forEach(function (p, i) {
+      var n = core.hv(p.h - 1.5), start = (i === 1 % g.pieces.length);
+      var x1 = p.x + n[0] * w / 2, y1 = p.y + n[1] * w / 2, x2 = p.x - n[0] * w / 2, y2 = p.y - n[1] * w / 2;
+      s += '<line x1="' + x1.toFixed(3) + '" y1="' + (-y1).toFixed(3) + '" x2="' + x2.toFixed(3) + '" y2="' + (-y2).toFixed(3) +
+           '" stroke="' + (start ? '#fff' : '#555b66') + '" stroke-width="' + (start ? lw * 1.6 : lw * 0.6).toFixed(3) + '"/>';
+    });
+    // Fahrtrichtungs-Pfeil auf der Start-Geraden
+    var m = g.pieces[0].mid, d = core.hv(m.h), n0 = core.hv(m.h - 1.5), a = w * 0.32;
+    var tip = [m.x + d[0] * a, m.y + d[1] * a], bl = [m.x - d[0] * a + n0[0] * a * 0.7, m.y - d[1] * a + n0[1] * a * 0.7],
+        br = [m.x - d[0] * a - n0[0] * a * 0.7, m.y - d[1] * a - n0[1] * a * 0.7];
+    s += '<polygon points="' + polyStr([tip, bl, br].map(function (p) { return [p[0], -p[1]]; })) + '" fill="#fff"/>';
+    if (opts.labels) {
+      g.pieces.forEach(function (p, i) {
+        if (i === 0) return;
+        s += '<text x="' + p.mid.x.toFixed(3) + '" y="' + (-p.mid.y).toFixed(3) + '" font-size="' + (w * 0.42).toFixed(3) +
+             '" fill="#fff" text-anchor="middle" dominant-baseline="central" font-family="system-ui">' + (i + 1) + '</text>';
+      });
+    }
+    return s + '</svg>';
+  }
+
+  function iconSvg(type) {
+    var seq = type;
+    var g = core.geometry(seq, 16), w = ROAD_M / PIECE_M;
+    var st = { g: g, box: null };
+    var left = edgeLine(g.line, w / 2), right = edgeLine(g.line, -w / 2);
+    var all = left.concat(right), minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    all.forEach(function (p) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); });
+    var size = Math.max(maxX - minX, maxY - minY) + 0.3, cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    var lw = w * 0.09;
+    var s = '<svg viewBox="' + (cx - size / 2) + ' ' + (cy - size / 2) + ' ' + size + ' ' + size + '">';
+    s += '<polyline points="' + polyStr(g.line.map(function (p) { return [p.x, -p.y]; })) + '" fill="none" stroke="var(--road)" stroke-width="' + w + '"/>';
+    s += '<polyline points="' + polyStr(left) + '" fill="none" stroke="var(--blue)" stroke-width="' + lw + '"/>';
+    s += '<polyline points="' + polyStr(right) + '" fill="none" stroke="var(--red)" stroke-width="' + lw + '"/>';
+    return s + '</svg>';
+  }
+  $('icoS').outerHTML = iconSvg('S').replace('<svg', '<svg id="icoS"');
+  $('icoL').outerHTML = iconSvg('L').replace('<svg', '<svg id="icoL"');
+  $('icoR').outerHTML = iconSvg('R').replace('<svg', '<svg id="icoR"');
+
+  /* ---------- Favoriten (im Browser gespeichert) ---------- */
+  // Schlüssel = kanonische Form der Strecke, damit sie unabhängig vom Startpunkt wiedererkannt wird
+  var favs = [];
+  try { favs = JSON.parse(localStorage.getItem('chsg-favs') || '[]'); } catch (e) { favs = []; }
+  if (!Array.isArray(favs)) favs = [];
+  function favKey(seq) { return core.minRotation(seq); }
+  function isFav(seq) { return favs.indexOf(favKey(seq)) >= 0; }
+  function toggleFav(seq) {
+    var k = favKey(seq), i = favs.indexOf(k);
+    if (i >= 0) favs.splice(i, 1); else favs.push(k);
+    try { localStorage.setItem('chsg-favs', JSON.stringify(favs)); } catch (e) {}
+    $('favCount').textContent = favs.length;
+  }
+  $('favCount').textContent = favs.length;
+
+  // Hinzufügen sofort, Entfernen erst nach Rückfrage
+  var pendingConfirm = null;
+  function askToggleFav(seq, done) {
+    if (!isFav(seq)) { toggleFav(seq); done(); return; }
+    pendingConfirm = function () { toggleFav(seq); done(); };
+    $('confirm').classList.add('open');
+    $('cNo').focus();
+  }
+  function closeConfirm(ok) {
+    $('confirm').classList.remove('open');
+    var f = pendingConfirm; pendingConfirm = null;
+    if (ok && f) f();
+  }
+  $('cYes').onclick = function () { closeConfirm(true); };
+  $('cNo').onclick = function () { closeConfirm(false); };
+  $('confirm').addEventListener('click', function (e) { if (e.target.id === 'confirm') closeConfirm(false); });
+
+  var HEART = '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.4 7.6 3.6 4 7.1 4c2.1 0 3.6 1.2 4.9 3 1.3-1.8 2.8-3 4.9-3 3.5 0 5.7 3.6 4.4 7.1-1.8 4.8-9.3 9.4-9.3 9.4z"/></svg>';
+  function heartBtn(seq) {
+    var on = isFav(seq);
+    return '<button class="heart' + (on ? ' on' : '') + '" title="' + (on ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen') +
+           '" aria-label="Favorit" aria-pressed="' + on + '">' + HEART + '</button>';
+  }
+
+  var view = 'search', shown = [];
+  function favResults() {
+    return favs.map(function (k) { var seq = startOnStraight(k); var st = stats(seq); st.seq = seq; return st; });
+  }
+  function setView(v) {
+    view = v;
+    $('tabSearch').classList.toggle('active', v === 'search');
+    $('tabFavs').classList.toggle('active', v === 'favs');
+    render();
+  }
+  $('tabSearch').onclick = function () { setView('search'); };
+  $('tabFavs').onclick = function () { setView('favs'); };
+
+  /* ---------- Ergebnisse ---------- */
+  function sortResults(list) {
+    var k = $('sort').value;
+    // Bei Gleichstand immer: mehr Teile, dann kleinere Fläche
+    function tie(a, b) { return b.n - a.n || a.area - b.area; }
+    var f = {
+      pieces: tie,
+      compact: function (a, b) { return a.area - b.area || b.n - a.n; },
+      square: function (a, b) { return a.aspect - b.aspect || tie(a, b); },
+      narrow: function (a, b) { return a.bw - b.bw || tie(a, b); },
+      fast: function (a, b) { return b.fast - a.fast || tie(a, b); },
+      tech: function (a, b) { return b.tech - a.tech || tie(a, b); },
+      longS: function (a, b) { return b.longS - a.longS || tie(a, b); },
+      technical: function (a, b) { return b.changes - a.changes || tie(a, b); },
+      flowing: function (a, b) { return a.changes - b.changes || tie(a, b); },
+      hairpins: function (a, b) { return b.hairpins - a.hairpins || tie(a, b); }
+    }[k];
+    if (!f) { $('sort').value = 'pieces'; return sortResults(list); }
+    list.sort(f);
+  }
+
+  function fmtScore(v) { return (Math.round(v * 10) / 10).toString().replace('.', ','); }
+  function shapeText(r) {
+    var k = $('sort').value;
+    var score = k === 'fast' ? '<b>Schnell-Wertung ' + fmtScore(r.fast) + '</b><br>'
+              : k === 'tech' ? '<b>Technik-Wertung ' + fmtScore(r.tech) + '</b><br>' : '';
+    return score + 'Längste Gerade ' + r.longS + ' · ' + r.changes + ' Richtungswechsel · ' + r.hairpins + (r.hairpins === 1 ? ' Kehre' : ' Kehren');
+  }
+
+  var RENDER_LIMIT = 300;
+  var searchCountText = 'Noch keine Suche gestartet.';
+  function render() {
+    shown = view === 'favs' ? favResults() : results;
+    sortResults(shown);
+    $('count').textContent = view === 'favs'
+      ? shown.length + ' Favorit' + (shown.length === 1 ? '' : 'en') + ' gespeichert.'
+      : searchCountText;
+    var el = $('results');
+    if (!shown.length) {
+      el.innerHTML = '<div class="empty">' + (view === 'favs'
+        ? 'Noch keine Favoriten. Fahre mit der Maus über eine Strecke und klicke auf das Herz.'
+        : 'Keine Strecken gefunden.') + '</div>';
+      return;
+    }
+    var html = '';
+    shown.slice(0, RENDER_LIMIT).forEach(function (r, i) {
+      html += '<div class="card" data-i="' + i + '">' + heartBtn(r.seq) + trackSvg(r.seq, r) +
+        '<div class="meta"><b>#' + (i + 1) + '</b> · <b>' + r.n + ' Teile</b> · ' + fmt(r.bw) + ' m × ' + fmt(r.bh) + ' m<br>' +
+        r.c.S + '× Gerade · ' + r.c.L + '× 60° Links · ' + r.c.R + '× 60° Rechts<br>' + shapeText(r) + '</div></div>';
+    });
+    el.innerHTML = html;
+  }
+  $('results').addEventListener('click', function (e) {
+    var c = e.target.closest('.card'); if (!c) return;
+    var i = +c.getAttribute('data-i');
+    if (e.target.closest('.heart')) {
+      var seq = shown[i].seq;
+      askToggleFav(seq, function () {
+        if (view === 'favs') render();
+        else { var h = c.querySelector('.heart'); if (h) h.outerHTML = heartBtn(seq); }
+      });
+      return;
+    }
+    openDetail(i);
+  });
+  // Sortierung: Standard "Meiste Teile"; nur eine von Hand gewählte Sortierung wird gemerkt
+  try { var savedSort = localStorage.getItem('chsg-sort'); if (savedSort) $('sort').value = savedSort; } catch (e) {}
+  if (!$('sort').value) $('sort').value = 'pieces';
+  $('sort').addEventListener('change', function () {
+    try { localStorage.setItem('chsg-sort', $('sort').value); } catch (e) {}
+    render();
+  });
+
+  var detailIdx = -1;
+  $('mHeart').addEventListener('click', function (e) {
+    if (!e.target.closest('.heart') || detailIdx < 0) return;
+    var seq = shown[detailIdx].seq;
+    askToggleFav(seq, function () {
+      $('mHeart').innerHTML = heartBtn(seq);
+      if (view === 'favs') { render(); detailIdx = -1; $('modal').classList.remove('open'); }
+      else { var h = document.querySelector('.card[data-i="' + shownIdx(seq) + '"] .heart'); if (h) h.outerHTML = heartBtn(seq); }
+    });
+  });
+  function shownIdx(seq) { for (var i = 0; i < shown.length; i++) if (shown[i].seq === seq) return i; return -1; }
+
+  function openDetail(i) {
+    var r = shown[i];
+    detailIdx = i;
+    $('mHeart').innerHTML = heartBtn(r.seq);
+    $('mTitle').textContent = 'Strecke #' + (i + 1);
+    $('mSvg').innerHTML = trackSvg(r.seq, r, { labels: true });
+    $('mInfo').innerHTML = '<b>' + r.n + ' Teile</b>: ' + r.c.S + '× Gerade, ' + r.c.L + '× 60° Links, ' + r.c.R + '× 60° Rechts<br>' +
+      'Platzbedarf ' + fmt(r.bw) + ' m × ' + fmt(r.bh) + ' m<br>' + shapeText(r);
+    // Gruppierte Bauanleitung
+    var list = '', j = 0;
+    while (j < r.seq.length) {
+      var t = r.seq[j], k = j;
+      while (k + 1 < r.seq.length && r.seq[k + 1] === t) k++;
+      var cnt = k - j + 1;
+      list += '<li><span class="n">' + (cnt > 1 ? (j + 1) + '–' + (k + 1) : (j + 1)) + '</span><span class="tag t' + t + '">' + LETTER[t] + '</span>' +
+              (cnt > 1 ? cnt + '× ' : '') + NAMES[t] + (j === 0 ? ' <i style="color:var(--muted)">(Start)</i>' : '') + '</li>';
+      j = k + 1;
+    }
+    $('mList').innerHTML = list;
+    $('mSeq').textContent = r.seq.replace(/S/g, 'G');
+    $('modal').classList.add('open');
+  }
+  $('mClose').onclick = function () { $('modal').classList.remove('open'); };
+  $('modal').addEventListener('click', function (e) { if (e.target.id === 'modal') $('modal').classList.remove('open'); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if ($('tlDialog').classList.contains('open')) $('tlCancel').click();
+    else if ($('confirm').classList.contains('open')) closeConfirm(false);
+    else $('modal').classList.remove('open');
+  });
+
+  /* ---------- Suche ---------- */
+  /* Ablauf im Worker:
+     probe: kurze echte Suche (1 s). Ist sie fertig, gibt es direkt das Ergebnis.
+            Sonst wird der Aufwand geschätzt und als "estimate" gemeldet.
+     run:   vollständige Suche mit dem eingestellten Zeitlimit. */
+  function workerMain() {
+    var core = createTrackCore();
+    function run(o) {
+      var f = o.exact ? core.solveMax : core.solve;
+      return f(o, function (p) {
+        postMessage({ type: 'progress', nodes: p.nodes, found: p.found, N: p.N, total: p.total, results: p.results });
+      });
+    }
+    onmessage = function (e) {
+      var o = e.data.opt, res;
+      if (e.data.cmd === 'probe' && o.timeLimitMs > 1500) {
+        var p = {}; for (var k in o) p[k] = o[k];
+        p.timeLimitMs = 1000;
+        var t0 = Date.now();
+        res = run(p);
+        if (res.reason !== 'time') { res.type = 'done'; postMessage(res); return; }
+        var speed = res.nodes / Math.max(1, Date.now() - t0);
+        if (o.prefer) {
+          // Mit Fahrcharakter wird bewusst bis zum Zeitlimit gesucht. Gewarnt wird nur,
+          // wenn bis dahin voraussichtlich gar keine Strecke gefunden wird.
+          if (res.results.length) { postMessage({ type: 'estimate', seconds: 0 }); return; }
+          p = {}; for (k in o) p[k] = o[k];
+          p.maxResults = 1; delete p.prefer;
+          postMessage({ type: 'estimate', seconds: core.estimateSeconds(p, speed) });
+          return;
+        }
+        postMessage({ type: 'estimate', seconds: core.estimateSeconds(o, speed) });
+        return;
+      }
+      res = run(o); res.type = 'done'; postMessage(res);
+    };
+  }
+  function makeWorker() {
+    var src = 'var createTrackCore = ' + createTrackCore.toString() + ';\n(' + workerMain.toString() + ')();';
+    return new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  }
+  function runSync(opt) { return opt.exact ? core.solveMax(opt) : core.solve(opt); }
+
+  /* ---------- Fahrcharakter ---------- */
+  var CHAR_HINT = {
+    '': '',
+    fast: 'Bevorzugt lange Geraden und weite Bögen, vermeidet Spitzkehren und S-Kurven. Die Suche nutzt das Zeitlimit voll aus und behält die besten Strecken.',
+    tech: 'Bevorzugt Links-Rechts-Wechsel, Spitzkehren und enge Kurvenfolgen. Die Suche nutzt das Zeitlimit voll aus und behält die besten Strecken.'
+  };
+  function charValue() { var c = document.querySelector('input[name="char"]:checked'); return c ? c.value : ''; }
+  function setChar(v) { var el = document.querySelector('input[name="char"][value="' + (v || '') + '"]'); if (el) el.checked = true; }
+  function updateChar() {
+    var v = charValue();
+    $('charHint').textContent = CHAR_HINT[v];
+    // Feinwerte: bei "Schnell" nur Geraden-Wert, bei "Technisch" nur Wechsel/Kehren, bei "Egal" alle
+    document.querySelectorAll('[data-char]').forEach(function (el) {
+      el.classList.toggle('hidden', !!v && el.getAttribute('data-char') !== v);
+    });
+    updateAdvBadge();
+  }
+  try { setChar(JSON.parse(localStorage.getItem('chsg-settings') || '{}').char); } catch (e) {}
+  document.querySelectorAll('input[name="char"]').forEach(function (el) {
+    el.addEventListener('change', function () { updateChar(); saveSettings(); });
+  });
+
+  /* ---------- Erweiterte Einstellungen ---------- */
+  var ADV = ['roomW', 'roomH', 'minLongS', 'minChanges', 'maxChanges', 'minHairpins', 'maxHairpins'];
+  // ausgeblendete Feinwerte (passen nicht zum gewählten Fahrcharakter) gelten nicht
+  function advVal(id) {
+    var row = $(id).closest('[data-char]');
+    if (row && row.classList.contains('hidden')) return null;
+    var v = parseFloat($(id).value); return isNaN(v) || v < 0 ? null : v;
+  }
+  function updateAdvBadge() {
+    var n = ADV.filter(function (id) { return advVal(id) !== null; }).length;
+    $('advActive').textContent = n ? n + ' aktiv' : '';
+  }
+  ADV.forEach(function (id) { $(id).addEventListener('input', updateAdvBadge); });
+  $('advReset').onclick = function () { ADV.forEach(function (id) { $(id).value = ''; }); updateAdvBadge(); saveSettings(); };
+  updateChar();
+  if ($('advActive').textContent) $('adv').open = true;
+  function roomMeters() {
+    var w = advVal('roomW'), h = advVal('roomH');
+    if (w === null && h === null) return null;
+    return { w: w === null ? 1e6 : w, h: h === null ? 1e6 : h };
+  }
+
+  /* ---------- Zeitlimit-Dialog ---------- */
+  var NICE = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 450, 600, 900, 1200, 1800];
+  function niceUp(s) { for (var i = 0; i < NICE.length; i++) if (NICE[i] >= s) return NICE[i]; return NICE[NICE.length - 1]; }
+  function fmtDur(s) {
+    if (s < 90) return 'ca. ' + Math.max(1, Math.round(s)) + ' Sekunden';
+    if (s < 5400) return 'ca. ' + Math.round(s / 60) + ' Minuten';
+    return 'über ' + Math.floor(s / 3600) + ' Stunde' + (s >= 7200 ? 'n' : '');
+  }
+  function askTimeLimit(estSec, curSec, onChoice) {
+    var sugg = niceUp(estSec * 1.5), tooLong = estSec * 1.5 > 1800;
+    $('tlText').innerHTML = 'Mit diesen Kriterien braucht die Suche voraussichtlich <b>' + fmtDur(estSec) + '</b> ' +
+      '(grobe Schätzung), das eingestellte Zeitlimit ist ' + curSec + ' s. Mit diesem Limit findest du womöglich keine oder nur wenige Strecken.<br><br>' +
+      (tooLong
+        ? 'Das ist sehr aufwendig. Empfehlung: <b>Kriterien lockern</b> (z. B. größerer Raum, weniger Teile oder „Mindestens Teile“ erhöhen). Du kannst es trotzdem mit ' + sugg + ' s versuchen.'
+        : 'Empfohlenes Zeitlimit: <b>' + sugg + ' Sekunden</b>.');
+    $('tlUse').textContent = 'Mit ' + sugg + ' s suchen';
+    $('tlKeep').textContent = 'Mit ' + curSec + ' s suchen';
+    $('tlDialog').classList.add('open');
+    function done(v) { $('tlDialog').classList.remove('open'); onChoice(v, sugg); }
+    $('tlUse').onclick = function () { done('use'); };
+    $('tlKeep').onclick = function () { done('keep'); };
+    $('tlCancel').onclick = function () { done('cancel'); };
+    $('tlUse').focus();
+  }
+
+  /* ---------- Hinweis-Popup, wenn die Suche länger als 10 s läuft ---------- */
+  var TOAST_AFTER = 10000, toastTimer = null, toastDismissed = false, lastSnap = null, lastPrefer;
+  function startToastTimer(getT0, limitMs, room) {
+    stopToastTimer();
+    toastDismissed = false;
+    toastTimer = setInterval(function () {
+      if ($('tlDialog').classList.contains('open')) { $('toast').classList.remove('open'); return; }
+      var el = Date.now() - getT0();
+      if (el < TOAST_AFTER || toastDismissed) return;
+      var rest = Math.max(0, Math.ceil((limitMs - el) / 1000));
+      var found = lastSnap ? lastSnap.found : 0;
+      $('toastText').textContent = 'Bisher ' + found.toLocaleString('de-DE') + ' Strecke' + (found === 1 ? '' : 'n') + ' gefunden' +
+        (lastSnap && lastSnap.N ? ' (mit ' + lastSnap.N + ' Teilen)' : '') + '. Die Suche endet spätestens in ' + rest + ' s.' +
+        (lastPrefer ? ' Mit gewähltem Fahrcharakter wird die Zeit bewusst voll genutzt, um die besten Strecken zu finden.' : '');
+      $('toastBar').style.width = Math.min(100, el / limitMs * 100) + '%';
+      $('toastStop').disabled = !(lastSnap && lastSnap.results && lastSnap.results.length);
+      $('toastStop').dataset.room = room ? JSON.stringify(room) : '';
+      $('toastStop').dataset.t0 = getT0();
+      $('toast').classList.add('open');
+    }, 500);
+  }
+  function stopToastTimer() {
+    if (toastTimer) clearInterval(toastTimer);
+    toastTimer = null;
+    $('toast').classList.remove('open');
+  }
+  $('toastHide').onclick = function () { toastDismissed = true; $('toast').classList.remove('open'); };
+  $('toastStop').onclick = function () {
+    if (!lastSnap) return;
+    if (worker) { worker.terminate(); worker = null; }
+    var d = $('toastStop').dataset;
+    finish({ results: lastSnap.results, nodes: lastSnap.nodes, reason: 'stopped', N: lastSnap.N, total: lastSnap.total, found: lastSnap.found },
+           +d.t0, d.room ? JSON.parse(d.room) : null);
+  };
+
+  function finish(res, t0, room) {
+    stopToastTimer();
+    results = res.results.map(function (seq) { seq = startOnStraight(seq); var st = stats(seq, room); st.seq = seq; return st; });
+    var why = { complete: 'Suche vollständig – das sind alle Möglichkeiten.', time: 'Zeitlimit erreicht – es gibt evtl. noch weitere.',
+                limit: 'Max. Ergebnisse erreicht – es gibt evtl. noch weitere.',
+                stopped: 'Suche vorzeitig beendet – das sind die bisherigen Ergebnisse.' }[res.reason];
+    if (lastPrefer && res.found > results.length) {
+      why += ' Angezeigt: die ' + results.length.toLocaleString('de-DE') + ' ' + (lastPrefer === 'fast' ? 'schnellsten' : 'technischsten') +
+             ' von ' + res.found.toLocaleString('de-DE') + ' gefundenen Strecken.';
+    }
+    var pre = '';
+    if (res.total !== undefined) {
+      if (!res.results.length && res.reason === 'complete') pre = 'Mit diesen Teilen' + (advCount() ? ' und Kriterien' : '') + ' ist keine kreuzungsfreie Strecke möglich. ';
+      else if (res.N === res.total) pre = 'Alle ' + res.total + ' Teile lassen sich verbauen. ';
+      else if (res.results.length) pre = 'Maximal ' + res.N + ' von ' + res.total + ' Teilen lassen sich verbauen. ';
+      else pre = 'Bis zum Zeitlimit keine Strecke mit ' + res.N + ' von ' + res.total + ' Teilen gefunden – ggf. Zeitlimit erhöhen. ';
+    }
+    $('status').textContent = pre + why + ' (' + res.nodes.toLocaleString('de-DE') + ' Schritte, ' + fmt((Date.now() - t0) / 1000, 1) + ' s)';
+    var favHits = results.filter(function (r) { return isFav(r.seq); }).length;
+    searchCountText = results.length + ' Strecke' + (results.length === 1 ? '' : 'n') + ' gefunden' +
+      (results.length > RENDER_LIMIT ? ' (die ersten ' + RENDER_LIMIT + ' werden angezeigt)' : '') +
+      (favHits ? ', davon ' + favHits + ' in deinen Favoriten' : '') + '.';
+    $('go').disabled = false; $('stop').disabled = true;
+    setView('search');
+  }
+
+  function advCount() { return ADV.filter(function (id) { return advVal(id) !== null; }).length; }
+
+  $('go').onclick = function () {
+    saveSettings();
+    var opt = {
+      S: num('cntS', 0) | 0, L: num('cntL', 0) | 0, R: num('cntR', 0) | 0,
+      exact: $('exact').checked, minPieces: num('minPieces', 3) | 0,
+      maxResults: num('maxResults', 300) | 0, timeLimitMs: num('timeLimit', 15) * 1000,
+      random: $('random').checked, seed: (Math.random() * 1e9) | 0
+    };
+    if (opt.S < 1) { $('status').textContent = 'Es wird mindestens eine Gerade benötigt (für den Start).'; return; }
+    if (opt.L < 6 && opt.R < 6) { $('status').textContent = 'Für eine geschlossene Strecke werden mindestens 6 Kurven in eine Richtung benötigt.'; return; }
+    // Erweiterte Kriterien
+    var room = roomMeters(), ru = roadWidthUnits();
+    if (room) {
+      opt.room = { w: room.w / PIECE_M - ru, h: room.h / PIECE_M - ru };
+    }
+    var cons = {};
+    ['minLongS', 'minChanges', 'maxChanges', 'minHairpins', 'maxHairpins'].forEach(function (id) {
+      var v = advVal(id); if (v !== null) cons[id] = Math.round(v);
+    });
+    if (cons.minChanges !== undefined && cons.maxChanges !== undefined && cons.minChanges > cons.maxChanges ||
+        cons.minHairpins !== undefined && cons.maxHairpins !== undefined && cons.minHairpins > cons.maxHairpins) {
+      $('status').textContent = 'Bei den erweiterten Einstellungen ist ein Mindestwert größer als der Höchstwert.'; return;
+    }
+    opt.cons = cons;
+
+    opt.prefer = charValue() || undefined;
+    if (opt.prefer) $('sort').value = opt.prefer; // passende Sortierung für diese Suche
+    lastPrefer = opt.prefer;
+
+    $('go').disabled = true; $('stop').disabled = false;
+    var t0 = Date.now();
+    lastSnap = null;
+    startToastTimer(function () { return t0; }, opt.timeLimitMs, room);
+    function onMsg(e) {
+      var d = e.data;
+      if (d.type === 'progress') {
+        if (d.results) lastSnap = d;
+        $('status').textContent = 'Suche läuft … ' + (d.N ? 'Strecken mit ' + d.N + ' Teilen: ' : '') +
+          d.found + ' gefunden, ' + d.nodes.toLocaleString('de-DE') + ' Schritte';
+      } else if (d.type === 'estimate') {
+        var cur = Math.round(opt.timeLimitMs / 1000);
+        if (d.seconds <= cur) { t0 = Date.now(); $('status').textContent = 'Suche läuft …'; worker.postMessage({ cmd: 'run', opt: opt }); return; }
+        $('status').textContent = 'Warte auf Auswahl …';
+        askTimeLimit(d.seconds, cur, function (choice, sugg) {
+          if (choice === 'cancel') { $('stop').onclick(); return; }
+          if (choice === 'use') { $('timeLimit').value = sugg; opt.timeLimitMs = sugg * 1000; saveSettings(); }
+          t0 = Date.now();
+          $('status').textContent = 'Suche läuft …';
+          worker.postMessage({ cmd: 'run', opt: opt });
+        });
+      } else { worker.terminate(); worker = null; finish(d, t0, room); }
+    }
+    $('status').textContent = 'Suche läuft …';
+    try { worker = makeWorker(); } catch (e) { worker = null; }
+    if (!worker) { setTimeout(function () { finish(runSync(opt), t0, room); }, 20); return; }
+    worker.onmessage = onMsg;
+    worker.onerror = function () { worker = null; finish(runSync(opt), t0, room); };
+    worker.postMessage({ cmd: 'probe', opt: opt });
+  };
+  $('stop').onclick = function () {
+    if (worker) { worker.terminate(); worker = null; }
+    stopToastTimer();
+    $('tlDialog').classList.remove('open');
+    $('go').disabled = false; $('stop').disabled = true;
+    $('status').textContent = 'Abgebrochen.';
+  };
+
+  window._core = core; window._stats = stats; // für Tests
+})();
+</script>
+</body>
+</html>
