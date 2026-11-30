@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Carrera Hybrid Streckengenerator v1.4</title>
+<title>Carrera Hybrid Streckengenerator v1.5 Test</title>
 <style>
   :root {
     --bg: #111317; --panel: #1b1e24; --line: #2c313a; --text: #e8eaee; --muted: #9aa1ad;
@@ -19,11 +19,54 @@
   @media (max-width: 860px) { main { grid-template-columns: 1fr; padding: 12px 16px 40px; } header { padding: 16px 16px 4px; } }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
   .panel h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 12px; }
-  .pieces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .piece { background: #15171c; border: 1px solid var(--line); border-radius: 8px; padding: 8px 6px; text-align: center; }
-  .piece svg { width: 70px; height: 70px; display: block; margin: 0 auto 4px; }
-  .piece label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
-  .piece input { width: 64px; text-align: center; font-size: 18px; font-weight: 600; }
+  .pieces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .piece { background: #15171c; border: 1px solid var(--line); border-radius: 8px; padding: 6px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .piece.wide { grid-column: 1 / -1; }
+  .piece svg { width: 34px; height: 34px; flex: none; }
+  .piece .pl { flex: 1; min-width: 0; }
+  .piece label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 3px; line-height: 1.2; }
+  .piece input { width: 58px; text-align: center; font-size: 16px; font-weight: 600; }
+  .piece.used { border-color: #3a4250; }
+  /* ▲ Eingabe ▼ (wie im Projekt „Trainingsplan“) */
+  .stw { display: flex; align-items: stretch; max-width: 100%; }
+  .stw .sb { flex: 0 0 24px; width: 24px; min-width: 0; padding: 0; margin: 0; font-size: 10px; line-height: 1; background: transparent; color: var(--text);
+             border: 1px solid var(--line); font-weight: 400; touch-action: manipulation; }
+  .stw .sb:hover { background: #222731; }
+  .stw .sb[data-st="1"] { border-radius: 6px 0 0 6px; border-right: 0; }
+  .stw .sb[data-st="-1"] { border-radius: 0 6px 6px 0; border-left: 0; }
+  .stw input { border-radius: 0; flex: 1 1 auto; min-width: 0; width: 40px !important; max-width: 48px; padding: 5px 2px; }
+  .piece input::-webkit-outer-spin-button, .piece input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .piece input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  /* Info-Tooltips */
+  .info { position: relative; cursor: help; }
+  .info i { font-style: normal; color: var(--muted); font-size: 12px; }
+  .info::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: 240px;
+                 padding: 8px 10px; border-radius: 6px; background: #0e1014; border: 1px solid var(--line); color: var(--text);
+                 font-size: 12px; line-height: 1.4; font-weight: 400; box-shadow: 0 6px 20px rgba(0,0,0,.5);
+                 opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none; }
+  .info:hover::after, .info:focus-visible::after { opacity: 1; visibility: visible; }
+  .debug { margin-top: 10px; padding: 8px 10px; border: 1px dashed #6b5b2a; border-radius: 8px; }
+  .more-btn { display: block; margin: 16px auto 0; }
+  details.more { margin-top: 8px; border-top: 0; padding-top: 0; }
+  details.more > summary { padding: 4px 0; }
+  details.more .pieces { margin-top: 6px; }
+  /* Doppel-Schieberegler für die Teilezahl */
+  .sizebox { margin: 12px 0 8px; }
+  .dual { position: relative; height: 28px; }
+  .dual-track, .dual-fill { position: absolute; top: 12px; height: 4px; border-radius: 2px; }
+  .dual-track { left: 0; right: 0; background: #0e1014; border: 1px solid var(--line); top: 11px; }
+  .dual-fill { background: var(--accent); }
+  .dual input[type=range] { position: absolute; left: 0; top: 0; width: 100%; height: 28px; margin: 0; background: none;
+                            pointer-events: none; -webkit-appearance: none; appearance: none; }
+  .dual input[type=range]::-webkit-slider-runnable-track { background: transparent; height: 28px; }
+  .dual input[type=range]::-moz-range-track { background: transparent; }
+  .dual input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 20px; height: 20px; margin-top: 4px;
+                            border-radius: 50%; background: #fff; border: 3px solid var(--accent); cursor: grab; }
+  .dual input[type=range]::-moz-range-thumb { pointer-events: auto; width: 14px; height: 14px; border-radius: 50%; background: #fff;
+                            border: 3px solid var(--accent); cursor: grab; }
+  .dual input[type=range]:focus-visible::-webkit-slider-thumb { outline: 2px solid #fff; outline-offset: 2px; }
+  .dual.single #maxPieces { display: none; }
+  .dual-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
   input[type=number], select { background: #0e1014; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; font: inherit; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 10px 0; font-size: 14px; }
   .row input[type=number] { width: 80px; }
@@ -110,7 +153,7 @@
   .modal ol { padding-left: 0; list-style: none; margin: 8px 0; font-size: 14px; }
   .modal li { padding: 3px 0; border-bottom: 1px solid var(--line); display: flex; gap: 8px; }
   .modal li .n { color: var(--muted); min-width: 52px; }
-  .tag { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 12px; font-weight: 700; }
+  .tag { display: inline-block; min-width: 38px; text-align: center; padding: 0 6px; border-radius: 4px; font-size: 12px; font-weight: 700; }
   .tS { background: #3a3f48; } .tL { background: #2d4f8a; } .tR { background: #8a2d3c; }
   .seq { font-family: ui-monospace, Consolas, monospace; word-break: break-all; font-size: 13px; color: var(--muted); }
   .appcode { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; background: rgba(31,155,230,.08); }
@@ -122,29 +165,38 @@
 </head>
 <body>
 <header>
-  <h1>Carrera <span>Hybrid</span> · Streckengenerator <span class="ver" tabindex="0" data-tip="created by Scarballs &amp; Claude AI">v1.4</span></h1>
+  <h1>Carrera <span>Hybrid</span> · Streckengenerator <span class="ver" tabindex="0" data-tip="created by Scarballs &amp; Claude AI">v1.5 Test</span></h1>
   <p>Findet geschlossene, kreuzungsfreie Strecken aus deinen vorhandenen Teilen.</p>
 </header>
 <main>
   <section>
     <div class="panel">
       <h2>Vorhandene Teile</h2>
-      <div class="pieces">
-        <div class="piece"><svg id="icoS"></svg><label for="cntS">Gerade</label><input id="cntS" type="number" min="0" max="60" value="7"></div>
-        <div class="piece"><svg id="icoL"></svg><label for="cntL">60° Links</label><input id="cntL" type="number" min="0" max="60" value="4"></div>
-        <div class="piece"><svg id="icoR"></svg><label for="cntR">60° Rechts</label><input id="cntR" type="number" min="0" max="60" value="10"></div>
-      </div>
+      <div class="pieces" id="pieces"></div>
+      <details id="morePieces" class="more">
+        <summary>Weitere Teile <span id="moreActive" class="active-badge"></span></summary>
+        <div class="pieces" id="piecesMore"></div>
+      </details>
       <p class="hint">Die Start-Gerade zählt als normale Gerade. Jede Strecke enthält mindestens eine Gerade, auf der der Start liegt.</p>
 
       <div class="row"><label for="exact">Möglichst alle Teile verbauen</label><input id="exact" type="checkbox" checked></div>
-      <p class="hint">Sucht zuerst Strecken mit allen Teilen. Gibt es keine, wird schrittweise mit einem Teil weniger gesucht, bis Strecken gefunden werden.</p>
-      <div class="row"><label for="minPieces">Mindestens Teile pro Strecke</label><input id="minPieces" type="number" min="6" value="12"></div>
+      <p class="hint" id="exactHint">Sucht zuerst Strecken mit allen Teilen. Gibt es keine, wird schrittweise mit einem Teil weniger gesucht – höchstens bis zur Untergrenze.</p>
+
+      <div class="sizebox">
+        <div class="row" style="margin-bottom:4px"><span>Teile pro Strecke</span><b id="sizeLabel"></b></div>
+        <div class="dual" id="dual">
+          <div class="dual-track"></div><div class="dual-fill" id="dualFill"></div>
+          <input type="range" id="minPieces" min="4" max="999" value="12" aria-label="Mindestens Teile pro Strecke">
+          <input type="range" id="maxPieces" min="4" max="999" value="999" aria-label="Höchstens Teile pro Strecke">
+        </div>
+        <div class="dual-scale"><span id="scaleMin">4</span><span id="scaleMax">40</span></div>
+      </div>
 
       <div class="row"><span>Fahrcharakter</span>
         <div class="seg" role="radiogroup" aria-label="Fahrcharakter">
           <input type="radio" name="char" id="charAny" value="" checked><label for="charAny">Egal</label>
           <input type="radio" name="char" id="charFast" value="fast"><label for="charFast" data-tip="Bevorzugt Strecken mit langen Geraden und weiten Bögen. Spitzkehren und Links-Rechts-Wechsel werden vermieden.">Schnell</label>
-          <input type="radio" name="char" id="charTech" value="tech"><label for="charTech" data-tip="Bevorzugt Kurvenkombinationen (mind. zwei Kurven in eine Richtung, dann Gegenkurve) und Spitzkehren. Einfache Links-Rechts-Schlängel zählen nicht, lange Geraden werden vermieden.">Technisch</label>
+          <input type="radio" name="char" id="charTech" value="tech"><label for="charTech" data-tip="Bevorzugt Kurvenkombinationen (mind. 120° in eine Richtung, dann direkt Gegenkurve) und Spitzkehren. Einfache Links-Rechts-Schlängel zählen nicht, lange Geraden werden vermieden.">Technisch</label>
         </div>
       </div>
       <p class="hint" id="charHint"></p>
@@ -159,16 +211,19 @@
 
         <h3 class="sub">Fahrcharakter</h3>
         <div class="row" data-char="fast"><label for="minLongS">Längste Gerade mind. (Teile)</label><input id="minLongS" class="adv" type="number" min="1" placeholder="egal"></div>
-        <div class="row" data-char="tech"><label>Richtungswechsel</label><span class="minmax"><input id="minChanges" class="adv" type="number" min="0" placeholder="min"> – <input id="maxChanges" class="adv" type="number" min="0" placeholder="max"></span></div>
-        <p class="hint" data-char="tech">Wechsel zwischen Links- und Rechtskurve. Wenige = flüssiger Rundkurs, viele = kurvig/technisch.</p>
-        <div class="row" data-char="tech"><label>Kehren (180°)</label><span class="minmax"><input id="minHairpins" class="adv" type="number" min="0" placeholder="min"> – <input id="maxHairpins" class="adv" type="number" min="0" placeholder="max"></span></div>
-        <p class="hint" data-char="tech">Kehre = mindestens 3 gleiche Kurven direkt hintereinander.</p>
+        <div class="row" data-char="tech"><label><span class="info" tabindex="0" data-tip="Wechsel zwischen Links- und Rechtskurve.">Richtungswechsel <i>ⓘ</i></span></label><span class="minmax"><input id="minChanges" class="adv" type="number" min="0" placeholder="min" aria-label="Richtungswechsel mindestens"> – <input id="maxChanges" class="adv" type="number" min="0" placeholder="max" aria-label="Richtungswechsel höchstens"></span></div>
+        <div class="row" data-char="tech"><label><span class="info" tabindex="0" data-tip="Kehre = Haarnadel oder Kurven einer Richtung direkt hintereinander mit zusammen mind. 180°.">Kehren (180°) <i>ⓘ</i></span></label><span class="minmax"><input id="minHairpins" class="adv" type="number" min="0" placeholder="min" aria-label="Kehren mindestens"> – <input id="maxHairpins" class="adv" type="number" min="0" placeholder="max" aria-label="Kehren höchstens"></span></div>
 
         <h3 class="sub">Suche</h3>
-        <div class="row"><label for="maxResults">Max. Ergebnisse</label><input id="maxResults" type="number" min="1" value="2000"></div>
-        <div class="row"><label for="timeLimit">Zeitlimit (Sekunden)</label><input id="timeLimit" type="number" min="1" value="15"></div>
-        <div class="row"><label for="random">Zufällige Suchreihenfolge</label><input id="random" type="checkbox" checked></div>
-        <p class="hint">Bei vielen Teilen gibt es sehr viele Möglichkeiten – die Suche stoppt beim Zeitlimit. Mit Zufallsreihenfolge bekommst du bei jedem Lauf andere Vorschläge.</p>
+        <div class="row"><label for="maxResults">Größe des Ergebnis-Pools</label><input id="maxResults" type="number" min="10" value="1000"></div>
+        <div class="row"><label for="timeLimit">Zeitlimit (Sekunden)</label><input id="timeLimit" type="number" min="1" value="" placeholder="auto"></div>
+        <p class="hint">Leer = automatisch: Die Suche endet, sobald alle Möglichkeiten berechnet sind oder keine neuen Formen mehr hinzukommen, spätestens nach 120 s. Aus allen Funden werden die vielfältigsten Strecken für den Pool ausgewählt. Jede neue Suche bringt neue Vorschläge.</p>
+        <div id="debugBox" class="debug" hidden>
+          <h3 class="sub">Debugging</h3>
+          <div class="row"><label for="dbgVariants">Varianten je Kurvenbild</label><input id="dbgVariants" type="number" min="1" value="5"></div>
+          <div class="row"><label for="dbgPass">Neue Strecken je Durchlauf</label><input id="dbgPass" type="number" min="1" value="5"></div>
+          <p class="hint">Versteckte Einstellungen zum Ausprobieren. Ein-/Ausblenden: 5× auf die Versionsnummer klicken.</p>
+        </div>
         <button class="secondary small" id="advReset" type="button">Kriterien zurücksetzen</button>
       </details>
 
@@ -191,6 +246,7 @@
         <select id="sort">
           <optgroup label="Teile">
             <option value="pieces" selected>Meiste Teile</option>
+            <option value="fewest">Wenigste Teile</option>
           </optgroup>
           <optgroup label="Platz">
             <option value="compact">Kleinste Fläche</option>
@@ -209,6 +265,7 @@
       </label>
     </div>
     <div id="results" class="grid"></div>
+    <button id="moreBtn" class="secondary more-btn" type="button" hidden></button>
   </section>
 </main>
 
@@ -270,70 +327,111 @@
 /*
  * Carrera Hybrid – Streckengenerator: Geometrie + Suche
  *
- * Geometriemodell (aus dem Screenshot des App-Editors ausgemessen):
- *  - Jedes Streckenteil belegt genau EINE Wabe (Sechseck) eines Wabengitters.
- *    Abstand gegenüberliegender Sechseck-Kanten = Länge einer Geraden = 1 Einheit.
- *  - Teile werden in der Mitte der Sechseck-Kanten verbunden, Fahrtrichtungen
- *    gibt es daher nur in 60°-Schritten (6 Richtungen).
- *  - Gerade (S):  von einer Kante zur gegenüberliegenden.
- *  - 60°-Kurve:   von einer Kante zur übernächsten, Radius (Mitte) = √3/2.
- *  - Kreuzungsfrei  <=>  keine Wabe wird doppelt belegt.
- *  - Geschlossen    <=>  man kommt mit der Startrichtung wieder in die Startwabe.
+ * Geometriemodell (aus Screenshots des App-Editors ausgemessen):
+ *  - Grundraster: Wabengitter. Abstand gegenüberliegender Sechseck-Kanten = Länge einer Geraden = 1 Einheit.
+ *  - Gerade und 60°-Kurve belegen genau eine Wabe, Verbindungspunkte liegen in Kantenmitten.
+ *  - Haarnadel: ½ Gerade + Halbkreis (Radius √3/4), endet in der Nachbarspur, belegt 2 Waben.
+ *  - 30° kurz: halbe 60°-Kurve (Radius √3/2).  30°: Radius 3·√3/2.
+ *  - Fahrtrichtungen in 30°-Schritten (12 Richtungen).
+ *  - Geschlossen   <=> Endpunkt = Startpunkt und Endrichtung = Startrichtung (Toleranz 1e-6).
+ *  - Kreuzungsfrei <=> keine Wabe von zwei nicht benachbarten Teilen belegt UND
+ *                      Mittellinien nicht benachbarter Teile mindestens MIN_GAP voneinander entfernt.
  *
- * Kodierung einer Strecke: String aus 'S' (Gerade), 'L' (60° Links),
- * 'R' (60° Rechts) in Fahrtrichtung.
+ * Kodierung einer Strecke: String aus den Buchstaben des App-Streckencodes in Fahrtrichtung
+ *  b Gerade, c 60° Links, d 60° Rechts, e Haarnadel Links, f Haarnadel Rechts,
+ *  h 30° Links, i 30° Rechts, k 30° kurz Links, l 30° kurz Rechts.
  */
 function createTrackCore() {
   'use strict';
-  var SQ3 = Math.sqrt(3);
-  var RADIUS = SQ3 / 2;
-  // Nachbar-Waben (axiale Koordinaten) in Richtung k = k*60° im Uhrzeigersinn ab "Norden"
-  var D = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
-  var TURN = { S: 0, R: 1, L: -1 };
-  // Prüf-Ausrichtungen für den Platzbedarf: 0°, 30°, … 150° (90° = Breite/Länge getauscht)
-  var ANG = [0, 30, 60, 90, 120, 150].map(function (d) { var p = d * Math.PI / 180; return [Math.cos(p), Math.sin(p)]; });
-  // Ein Wabenmittelpunkt liegt höchstens 0,25 weiter außen als die Mittellinie in dieser Wabe
-  var CELL_SLACK = 0.5;
+  var SQ3 = Math.sqrt(3), R60 = SQ3 / 2, DEG = Math.PI / 180, U60 = Math.PI / 3;
+  var TYPES = {
+    b: { name: 'Gerade',           dir: 0,  turn: 0,  segs: [['S', 1]] },
+    c: { name: '60° Links',        dir: -1, turn: -2, segs: [['A', -60, R60]] },
+    d: { name: '60° Rechts',       dir: 1,  turn: 2,  segs: [['A', 60, R60]] },
+    e: { name: 'Haarnadel Links',  dir: -1, turn: -6, hairpin: true, segs: [['S', 0.5], ['A', -180, R60 / 2]] },
+    f: { name: 'Haarnadel Rechts', dir: 1,  turn: 6,  hairpin: true, segs: [['S', 0.5], ['A', 180, R60 / 2]] },
+    h: { name: '30° Links',        dir: -1, turn: -1, segs: [['A', -30, 3 * R60]] },
+    i: { name: '30° Rechts',       dir: 1,  turn: 1,  segs: [['A', 30, 3 * R60]] },
+    k: { name: '30° kurz Links',   dir: -1, turn: -1, segs: [['A', -30, R60]] },
+    l: { name: '30° kurz Rechts',  dir: 1,  turn: 1,  segs: [['A', 30, R60]] }
+  };
+  var ORDER = ['b', 'c', 'd', 'e', 'f', 'h', 'i', 'k', 'l'];
+  var TI = {}; ORDER.forEach(function (t, i) { TI[t] = i; });
+  var NT = ORDER.length;
+  var START = { x: 0, y: -0.5 };      // Anfang der Start-Geraden, Fahrtrichtung Norden
+  var EPS = 1e-6;
+  // Kreuzungsfreiheit: Stellen, die entlang der Strecke mehr als PATH_SKIP auseinanderliegen,
+  // müssen mindestens MIN_GAP (≈ Fahrbahnbreite) Abstand haben. (Altes 60°-System: nie unter 0,87.)
+  var MIN_GAP = 0.6, PATH_SKIP = 1.2;
+  var FULL = 12;                       // volle Umdrehung in 30°-Einheiten
 
-  function mod6(k) { return ((k % 6) + 6) % 6; }
-  function hv(t) { var a = t * Math.PI / 3; return [Math.sin(a), Math.cos(a)]; }
-  function cell2xy(a, b) { return [b * SQ3 / 2, a + b * 0.5]; }
-  function hexDist(a, b) { return (Math.abs(a) + Math.abs(b) + Math.abs(a + b)) / 2; }
+  function hv(t) { var a = t * U60; return [Math.sin(a), Math.cos(a)]; }
+  function cell2xy(a, b) { return [b * R60, a + b * 0.5]; }
 
-  function piecePoints(type, cx, cy, k, n) {
-    var pts = [], e = hv(k), x = cx - e[0] / 2, y = cy - e[1] / 2, i, u, w, c;
-    for (i = 0; i <= n; i++) {
-      u = i / n;
-      if (type === 'S') {
-        pts.push({ x: x + e[0] * u, y: y + e[1] * u, h: k });
-      } else if (type === 'R') {
-        c = hv(k + 1.5); w = hv(k - 1.5 + u);
-        pts.push({ x: x + (c[0] + w[0]) * RADIUS, y: y + (c[1] + w[1]) * RADIUS, h: k + u });
+  /* Mittellinie eines Teils ab (x,y) mit Richtung th (Bogenmaß, Uhrzeigersinn ab Norden).
+     Punkte etwa alle "step" Einheiten, h = Richtung in 60°-Einheiten. */
+  function trace(type, x, y, th, step) {
+    var pts = [{ x: x, y: y, h: th / U60, s: 0 }], segs = TYPES[type].segs, i, n, len = 0;
+    for (var s = 0; s < segs.length; s++) {
+      var g = segs[s];
+      if (g[0] === 'S') {
+        n = Math.max(1, Math.ceil(g[1] / step));
+        var sx = Math.sin(th), sy = Math.cos(th);
+        for (i = 1; i <= n; i++) pts.push({ x: x + sx * g[1] * i / n, y: y + sy * g[1] * i / n, h: th / U60, s: len + g[1] * i / n });
+        x += sx * g[1]; y += sy * g[1]; len += g[1];
       } else {
-        c = hv(k - 1.5); w = hv(k + 1.5 - u);
-        pts.push({ x: x + (c[0] + w[0]) * RADIUS, y: y + (c[1] + w[1]) * RADIUS, h: k - u });
+        var tau = g[1] * DEG, r = g[2], sg = tau > 0 ? 1 : -1, al = Math.abs(tau) * r;
+        var cx = x + sg * r * Math.cos(th), cy = y - sg * r * Math.sin(th);
+        n = Math.max(2, Math.ceil(al / step));
+        for (i = 1; i <= n; i++) {
+          var a = th + tau * i / n;
+          pts.push({ x: cx - sg * r * Math.cos(a), y: cy + sg * r * Math.sin(a), h: a / U60, s: len + al * i / n });
+        }
+        th += tau; x = pts[pts.length - 1].x; y = pts[pts.length - 1].y; len += al;
       }
     }
-    return pts;
+    return { pts: pts, x: x, y: y, th: th, len: len };
   }
 
-  function geometry(seq, dense) {
-    dense = dense || 12;
-    var a = 0, b = 0, k = 0, pieces = [], line = [];
-    for (var i = 0; i < seq.length; i++) {
-      var t = seq[i], c = cell2xy(a, b);
-      var pts = piecePoints(t, c[0], c[1], k, t === 'S' ? 2 : dense);
-      var mid = piecePoints(t, c[0], c[1], k, 2)[1];
-      pieces.push({ type: t, x: pts[0].x, y: pts[0].y, h: k, cx: c[0], cy: c[1], mid: mid, pts: pts });
-      for (var j = (i === 0 ? 0 : 1); j < pts.length; j++) line.push(pts[j]);
-      k = mod6(k + TURN[t]); a += D[k][0]; b += D[k][1];
+  /* Vorberechnet je Teil und Richtung (0..11): Versatz, Drehung, Abtastpunkte (ohne Anfang/Ende) */
+  var PRE = {};
+  ORDER.forEach(function (t) {
+    PRE[t] = [];
+    for (var hd = 0; hd < FULL; hd++) {
+      var tr = trace(t, 0, 0, hd * 30 * DEG, 0.25), samp = [];
+      for (var i = 1; i < tr.pts.length - 1; i++) samp.push([tr.pts[i].x, tr.pts[i].y, tr.pts[i].s]);
+      PRE[t][hd] = { dx: tr.x, dy: tr.y, samp: samp, len: tr.len };
     }
-    return { pieces: pieces, line: line, closed: a === 0 && b === 0 && k === 0 };
+  });
+  var CHORD = ORDER.map(function (t) { var p = PRE[t][0]; return Math.sqrt(p.dx * p.dx + p.dy * p.dy); });
+
+  /* Wabe, in der ein Punkt liegt (Würfel-Rundung), als Zahl */
+  function hexKey(x, y) {
+    var q = x / R60, r = y - q / 2, s = -q - r;
+    var rq = Math.round(q), rr = Math.round(r), rs = Math.round(s);
+    var dq = Math.abs(rq - q), dr = Math.abs(rr - r), ds = Math.abs(rs - s);
+    if (dq > dr && dq > ds) rq = -rr - rs; else if (dr > ds) rr = -rq - rs;
+    return (rq + 1024) * 4096 + (rr + 1024);
   }
 
-  /* Ausdehnung der Mittellinie in den 6 Prüf-Ausrichtungen: [[breite, höhe], …] */
+  function geometry(seq, step) {
+    step = step || 0.08;
+    var x = START.x, y = START.y, th = 0, pieces = [], line = [];
+    for (var i = 0; i < seq.length; i++) {
+      var t = seq[i], tr = trace(t, x, y, th, step);
+      var mid = tr.pts[Math.floor(tr.pts.length / 2)];
+      pieces.push({ type: t, x: x, y: y, h: th / U60, mid: mid, pts: tr.pts, hairpin: !!TYPES[t].hairpin });
+      for (var j = (i === 0 ? 0 : 1); j < tr.pts.length; j++) line.push(tr.pts[j]);
+      x = tr.x; y = tr.y; th = tr.th;
+    }
+    var turns = Math.round(th / (2 * Math.PI) * FULL);
+    return { pieces: pieces, line: line,
+             closed: Math.abs(x - START.x) < EPS && Math.abs(y - START.y) < EPS && ((turns % FULL) + FULL) % FULL === 0 };
+  }
+
+  var ANG = [0, 30, 60, 90, 120, 150].map(function (d) { var p = d * DEG; return [Math.cos(p), Math.sin(p)]; });
   function extents(seq) {
-    var line = geometry(seq, 8).line;
+    var line = geometry(seq, 0.15).line;
     return ANG.map(function (cs) {
       var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (var i = 0; i < line.length; i++) {
@@ -351,54 +449,39 @@ function createTrackCore() {
     return false;
   }
 
-  /* Form-Kennzahlen: längste Geraden-Folge, Richtungswechsel, Kehren (≥3 gleiche Kurven in Folge) */
+  /* Form-Kennzahlen. Läufe = direkt aufeinanderfolgende Teile gleicher Richtung (Geraden eigene Läufe). */
   function shapeFeatures(seq) {
-    var n = seq.length, i;
-    var longS = 0;
-    for (i = 0; i < n; i++) {
-      if (seq[i] !== 'S' || seq[(i - 1 + n) % n] === 'S') continue;
-      var len = 0; while (len < n && seq[(i + len) % n] === 'S') len++;
-      if (len > longS) longS = len;
-    }
-    var cv = seq.replace(/S/g, ''), m = cv.length, changes = 0;
-    for (i = 0; i < m; i++) if (cv[i] !== cv[(i + 1) % m]) changes++;
-    var hairpins = 0, sumSq = 0, cc = 0, combos = 0, bends = 0;
-    for (i = 0; i < n; i++) {
-      var prev = seq[(i - 1 + n) % n];
-      if (seq[i] !== 'S' && prev !== 'S') cc++;           // Kurve direkt nach Kurve (eng)
-      if (seq[i] === prev) continue;
-      var run = 0; while (run < n && seq[(i + run) % n] === seq[i]) run++;
-      if (seq[i] === 'S') { sumSq += run * run; continue; } // lange Geraden zählen überproportional
-      if (run >= 3) hairpins++;
-      if (run >= 2) bends++;                                // mind. 120° am Stück
-      // Kurvenkombination: direkt anschließende Gegenkurve, und mind. eine Seite hat ≥ 2 Kurven.
-      // Einzelne Links-Rechts-Schlängel (L R L R) lassen sich gerade durchfahren und zählen nicht.
-      var nx = seq[(i + run) % n];
-      if (nx !== 'S' && nx !== seq[i]) {
-        var run2 = 0; while (run2 < n && seq[(i + run + run2) % n] === nx) run2++;
-        if (run >= 2 || run2 >= 2) combos++;
+    var n = seq.length, i, start = -1;
+    for (i = 0; i < n; i++) if (TYPES[seq[i]].dir !== TYPES[seq[(i - 1 + n) % n]].dir) { start = i; break; }
+    var runs = [];
+    if (start < 0) runs.push({ dir: TYPES[seq[0]].dir, turn: 0, len: n });
+    else {
+      for (i = 0; i < n; i++) {
+        var p = (start + i) % n, d = TYPES[seq[p]].dir;
+        var last = runs[runs.length - 1];
+        if (last && last.dir === d) { last.len++; last.turn += Math.abs(TYPES[seq[p]].turn); }
+        else runs.push({ dir: d, turn: Math.abs(TYPES[seq[p]].turn), len: 1 });
       }
     }
+    var longS = 0, sumSq = 0, hairpins = 0, bends = 0, combos = 0, changes = 0, cc = 0, m = runs.length;
+    var curves = runs.filter(function (r) { return r.dir !== 0; });
+    runs.forEach(function (r, j) {
+      if (r.dir === 0) { sumSq += r.len * r.len; if (r.len > longS) longS = r.len; return; }
+      if (r.turn >= 6) hairpins++;                       // Kehre: ≥ 180° am Stück
+      if (r.turn >= 4) bends++;                          // ≥ 120° am Stück
+      var nx = runs[(j + 1) % m];                        // direkt anschließende Gegenkurve
+      if (m > 1 && nx.dir === -r.dir && (r.turn >= 4 || nx.turn >= 4)) combos++;
+    });
+    for (i = 0; i < curves.length; i++) if (curves.length > 1 && curves[i].dir !== curves[(i + 1) % curves.length].dir) changes++;
+    for (i = 0; i < n; i++) if (TYPES[seq[i]].dir !== 0 && TYPES[seq[(i - 1 + n) % n]].dir !== 0) cc++;
     return { longS: longS, changes: changes, hairpins: hairpins, sumSq: sumSq, cc: cc, combos: combos, bends: bends };
   }
-
-  /* Wertungen für die Priorisierung */
-  function scoreFast(seq) {
-    var f = shapeFeatures(seq);
-    return f.sumSq - 3 * f.hairpins - 2 * f.changes - f.cc;
-  }
-  function scoreTech(seq) {
-    var f = shapeFeatures(seq);
-    // echte Kurvenkombinationen, Spitzkehren und 120°-Bögen zählen; einfache Schlängel und Geraden nicht
-    return 4 * f.combos + 3 * f.hairpins + f.bends - f.sumSq / 2;
-  }
+  function scoreFast(seq) { var f = shapeFeatures(seq); return f.sumSq - 3 * f.hairpins - 2 * f.changes - f.cc; }
+  function scoreTech(seq) { var f = shapeFeatures(seq); return 4 * f.combos + 3 * f.hairpins + f.bends - f.sumSq / 2; }
 
   function minRotation(s) {
     var best = s, n = s.length;
-    for (var i = 1; i < n; i++) {
-      var r = s.slice(i) + s.slice(0, i);
-      if (r < best) best = r;
-    }
+    for (var i = 1; i < n; i++) { var r = s.slice(i) + s.slice(0, i); if (r < best) best = r; }
     return best;
   }
 
@@ -411,61 +494,99 @@ function createTrackCore() {
     };
   }
 
-  /* Lässt sich mit "slots" weiteren Teilen (aus s,l,r) die Netto-Drehung t auf ±6 bringen? */
-  function slotsFeasible(t, s, l, r, slots, needS) {
-    for (var T = -6; T <= 6; T += 12) {
-      var d = T - t, e = Math.abs(d);
-      var more = d >= 0 ? r : l, less = d >= 0 ? l : r;
-      var free = slots - e - (needS ? 1 : 0);
-      if (free < 0) continue;
-      var xlo = Math.max(0, Math.ceil((slots - e - s) / 2));
-      var xhi = Math.min(less, more - e, Math.floor(free / 2));
-      if (xlo <= xhi) return true;
+  function countsArr(o) { return ORDER.map(function (t) { return Math.max(0, (o && o[t]) | 0); }); }
+  var TURN_ARR = ORDER.map(function (t) { return TYPES[t].turn; });
+
+  /* Notwendige Bedingung: lässt sich mit genau "slots" Teilen aus cnt eine Drehung d erreichen?
+     (Spanne aus den kleinsten bzw. größten Drehungen; needS: eine Gerade muss dabei sein) */
+  function turnRangeOk(cnt, slots, d, needS) {
+    var total = 0, k; for (k = 0; k < NT; k++) total += cnt[k];
+    if (slots > total) return false;
+    if (needS) { if (!cnt[0]) return false; slots--; }
+    var asc = [], desc;
+    for (k = 0; k < NT; k++) { var c = cnt[k] - (needS && k === 0 ? 1 : 0); if (c > 0) asc.push([TURN_ARR[k], c]); }
+    asc.sort(function (a, b) { return a[0] - b[0]; }); desc = asc.slice().reverse();
+    function take(list) { var left = slots, sum = 0; for (var i = 0; i < list.length && left > 0; i++) { var q = Math.min(left, list[i][1]); sum += q * list[i][0]; left -= q; } return sum; }
+    return take(asc) <= d && d <= take(desc);
+  }
+  /* Exakt (Rucksack-Rechnung), nur für die Wahl der Teilezahl: genau N Teile, mind. 1 Gerade, Drehung ±12 */
+  function exactFeasible(cnt, N) {
+    var reach = [{}]; reach[0]['0'] = true; // reach[n][sum]
+    for (var k = 0; k < NT; k++) {
+      var next = []; for (var n = 0; n <= N; n++) next[n] = {};
+      for (n = 0; n <= N; n++) {
+        var row = reach[n]; if (!row) continue;
+        for (var key in row) {
+          var s = +key;
+          for (var q = (k === 0 ? 1 : 0); q <= cnt[k] && n + q <= N; q++) next[n + q][s + q * TURN_ARR[k]] = true;
+        }
+      }
+      reach = next;
     }
-    return false;
+    return !!(reach[N] && (reach[N][FULL] || reach[N][-FULL]));
   }
 
   /*
-   * Suchraum mit allen Regeln. Wird von der vollständigen Suche (DFS) und der
-   * Aufwandsschätzung (Zufallsproben) gemeinsam benutzt.
-   * opt: { S, L, R, targetN?, minPieces,
-   *        room?: {w, h}      erlaubte Ausdehnung der Mittellinie (Einheiten)
-   *        cons?: {minLongS, minChanges, maxChanges, minHairpins, maxHairpins} }
+   * Suchraum mit allen Regeln (gemeinsam für Tiefensuche und Aufwandsschätzung).
+   * opt: { counts:{b,c,d,…}, targetN?, minPieces, room?:{w,h}, cons?:{…} }
    */
   function makeSpace(opt) {
-    var maxS = opt.S | 0;
+    var cnt0 = countsArr(opt.counts);
     var targetN = opt.targetN || 0;
-    var minPieces = Math.max(6, opt.minPieces | 0);
-    var room = opt.room || null;
-    var cons = opt.cons || {};
+    var minPieces = Math.max(4, opt.minPieces | 0);
+    var room = opt.room || null, cons = opt.cons || {};
     var maxCh = cons.maxChanges, maxHp = cons.maxHairpins;
-    var used = new Set();
-    function key(a, b) { return (a + 1024) * 4096 + (b + 1024); }
-    var seq = [], stack = [];
+    var occ = new Map(), near = new Map(), stack = [], seq = [], undoKeys = [];
+    var G2 = MIN_GAP * MIN_GAP;
+    function nkey(x, y) { return Math.floor(x / MIN_GAP) * 65536 + Math.floor(y / MIN_GAP); }
 
-    function bbInit() {
-      var bb = new Float64Array(24);
-      for (var j = 0; j < 6; j++) { bb[j * 4] = bb[j * 4 + 2] = 0; bb[j * 4 + 1] = bb[j * 4 + 3] = 0; }
-      return bb;
-    }
-    // Zustand der aktuellen (noch leeren) Wabe
-    var st = { a: 0, b: 0, k: 0, t: 0, s: maxS, l: opt.L | 0, r: opt.R | 0, idx: 0,
-               lastC: '', firstC: '', ch: 0, runT: '', runLen: 0, runAt0: true, hp: 0, bb: room ? bbInit() : null };
-    used.add(key(0, 0));
+    var st = { x: START.x, y: START.y, hd: 0, t: 0, cnt: cnt0, idx: 0, len: 0,
+               lastDir: 0, ch: 0, runDir: 2, runTurn: 0, runAt0: true, hp: 0,
+               bb: room ? new Float64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) : null };
 
-    function headingOk(t, s, l, r, idx) {
-      var needS = s === maxS;
-      if (targetN) return slotsFeasible(t, s, l, r, targetN - idx, needS);
-      if (needS && !s) return false;
-      for (var T = -6; T <= 6; T += 12) {
-        var d = T - t;
-        if (d >= 0 ? r >= d : l >= -d) return true;
+    function blocked(owner, idx, closing) { return owner < idx - 1 && !(closing && owner === 0); }
+    /* samp: [x, y, Position entlang der Strecke]; total: Gesamtlänge (nur beim Schließen) */
+    function collides(samp, idx, closing, total) {
+      for (var i = 0; i < samp.length; i++) {
+        var px = samp[i][0], py = samp[i][1], ps = samp[i][2];
+        // 1) dieselbe Wabe wie ein nicht benachbartes Teil
+        var o = occ.get(hexKey(px, py));
+        if (o) for (var j = 0; j < o.length; j++) if (blocked(o[j], idx, closing)) return true;
+        // 2) zu nah an einer entlang der Strecke weit entfernten Stelle
+        var gx = Math.floor(px / MIN_GAP), gy = Math.floor(py / MIN_GAP);
+        for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) {
+          var arr = near.get((gx + dx) * 65536 + (gy + dy));
+          if (!arr) continue;
+          for (var k = 0; k < arr.length; k++) {
+            var e = arr[k], path = ps - e[2];
+            if (closing) path = Math.min(path, total - path);
+            if (path <= PATH_SKIP) continue;
+            var ex = e[0] - px, ey = e[1] - py;
+            if (ex * ex + ey * ey < G2) return true;
+          }
+        }
       }
       return false;
     }
-
+    function reachOk(dist, cnt, slots) {
+      // größtmögliche Entfernung mit den verbleibenden Teilen (gierig nach Sehnenlänge)
+      var order = [5, 6, 0, 3, 4, 1, 2, 7, 8], left = slots, sum = 0; // h,i (1,35) b,e,f (1) c,d (0,87) k,l (0,45)
+      for (var i = 0; i < order.length && left > 0; i++) { var q = Math.min(left, cnt[order[i]]); sum += q * CHORD[order[i]]; left -= q; }
+      return dist <= sum + 1e-6;
+    }
+    function headingOk(t, cnt, slots, needS) {
+      for (var T = -FULL; T <= FULL; T += 2 * FULL) {
+        var d = T - t;
+        if (targetN) { if (turnRangeOk(cnt, slots, d, needS)) return true; }
+        else {
+          var pos = 0, neg = 0;
+          for (var k = 1; k < NT; k++) { if (TURN_ARR[k] > 0) pos += cnt[k] * TURN_ARR[k]; else neg += cnt[k] * TURN_ARR[k]; }
+          if (d <= pos && d >= neg) return true;
+        }
+      }
+      return false;
+    }
     function finalOk(str) {
-      if (minRotation(str) !== str) return false;
       if (cons.minLongS || cons.minChanges || maxCh !== undefined || cons.minHairpins || maxHp !== undefined) {
         var f = shapeFeatures(str);
         if (cons.minLongS && f.longS < cons.minLongS) return false;
@@ -478,166 +599,366 @@ function createTrackCore() {
       return true;
     }
 
-    /* Mögliche Züge im aktuellen Zustand. order: Reihenfolge der Teiletypen.
-       Liefert { moves: [neue Zustände], closes: [fertige Strecken] } */
     function expand(order) {
       var moves = [], closes = [], s = st, idx = s.idx;
-      for (var oi = 0; oi < 3; oi++) {
-        var type = order[oi];
-        var s2 = s.s, l2 = s.l, r2 = s.r;
-        if (type === 'S') { if (!s2) continue; s2--; }
-        else if (type === 'R') { if (!r2) continue; r2--; }
-        else { if (!l2) continue; l2--; }
-        // Kanonische Form: beginnt mit dem kleinsten Symbol (L < R < S)
-        if (idx === 0 && type === 'S') continue;
-        if (type === 'L' && seq[0] === 'R') continue;
-        var k2 = mod6(s.k + TURN[type]), t2 = s.t + TURN[type];
-        var a2 = s.a + D[k2][0], b2 = s.b + D[k2][1];
-        var rem = targetN ? Math.min(s2 + l2 + r2, targetN - idx - 1) : s2 + l2 + r2;
-        if (a2 === 0 && b2 === 0) {
+      for (var oi = 0; oi < order.length; oi++) {
+        var type = order[oi], ti = TI[type];
+        if (!s.cnt[ti]) continue;
+        if (idx === 0 && type !== 'b') continue;           // Strecke beginnt mit der Start-Geraden
+        var pre = PRE[type][s.hd], tt = TYPES[type];
+        var nx = s.x + pre.dx, ny = s.y + pre.dy;
+        var nhd = ((s.hd + tt.turn) % FULL + FULL) % FULL, nt = s.t + tt.turn;
+        var cnt = s.cnt.slice(); cnt[ti]--;
+        var rem = 0; for (var k = 0; k < NT; k++) rem += cnt[k];
+        var slots = targetN ? Math.min(rem, targetN - idx - 1) : rem;
+        var samp = pre.samp.map(function (p) { return [s.x + p[0], s.y + p[1], s.len + p[2]]; });
+        var nlen = s.len + pre.len;
+        if (Math.abs(nx - START.x) < EPS && Math.abs(ny - START.y) < EPS) {
           var n = idx + 1;
-          if (k2 === 0 && (t2 === 6 || t2 === -6) && n >= minPieces && (!targetN || n === targetN) && s2 < maxS) {
-            var str = seq.join('') + type;
+          if (nhd === 0 && (nt === FULL || nt === -FULL) && n >= minPieces && (!targetN || n === targetN) &&
+              !collides(samp, idx, true, nlen)) {
+            // in Normalform (kleinste Drehung) melden; Doppelte sortiert die Suche über diese Form aus
+            var str = minRotation(seq.join('') + type);
             if (finalOk(str)) closes.push(str);
           }
           continue;
         }
-        if (rem === 0) continue;
-        if (idx + 1 + rem < minPieces) continue;
-        if (hexDist(a2, b2) > rem) continue;
-        if (!headingOk(t2, s2, l2, r2, idx + 1)) continue;
-        if (used.has(key(a2, b2))) continue;
-        // Richtungswechsel / Kehren (nur sichere Untergrenzen)
-        var lastC = s.lastC, ch = s.ch, firstC = s.firstC;
-        if (type !== 'S') { if (lastC && lastC !== type) ch++; lastC = type; if (!firstC) firstC = type; }
+        if (slots <= 0) continue;
+        if (idx + 1 + slots < minPieces) continue;
+        var ddx = nx - START.x, ddy = ny - START.y;
+        if (!reachOk(Math.sqrt(ddx * ddx + ddy * ddy), cnt, slots)) continue;
+        if (!headingOk(nt, cnt, slots, false)) continue;
+        // Richtungswechsel / Kehren (sichere Untergrenzen)
+        var lastDir = s.lastDir, ch = s.ch;
+        if (tt.dir !== 0) { if (lastDir && lastDir !== tt.dir) ch++; lastDir = tt.dir; }
         if (maxCh !== undefined && ch > maxCh) continue;
-        var runT = s.runT, runLen = s.runLen, runAt0 = s.runAt0, hp = s.hp;
-        if (type === runT) runLen++;
+        var runDir = s.runDir, runTurn = s.runTurn, runAt0 = s.runAt0, hp = s.hp;
+        if (tt.dir === runDir) runTurn += Math.abs(tt.turn);
         else {
-          if (runT && runT !== 'S' && runLen >= 3 && !runAt0) hp++;
-          runAt0 = (idx === 0); runT = type; runLen = 1;
+          if (runDir !== 0 && runDir !== 2 && runTurn >= 6 && !runAt0) hp++;
+          runAt0 = (idx === 0); runDir = tt.dir; runTurn = Math.abs(tt.turn);
         }
         if (maxHp !== undefined && hp > maxHp) continue;
-        // Raum: Wabenmittelpunkte (mit Sicherheitsabstand) müssen in mind. einer Ausrichtung passen
+        if (collides(samp, idx, false, 0)) continue;
+        // Raum: Abtastpunkte der Mittellinie müssen in mind. einer Ausrichtung passen
         var bb = null;
         if (room) {
           bb = s.bb.slice(0);
-          var p = cell2xy(a2, b2), ok = false;
+          var ok = false;
           for (var j = 0; j < 6; j++) {
-            var x = p[0] * ANG[j][0] + p[1] * ANG[j][1], y = -p[0] * ANG[j][1] + p[1] * ANG[j][0], o = j * 4;
-            if (x < bb[o]) bb[o] = x; if (x > bb[o + 1]) bb[o + 1] = x;
-            if (y < bb[o + 2]) bb[o + 2] = y; if (y > bb[o + 3]) bb[o + 3] = y;
-            var w = bb[o + 1] - bb[o] - CELL_SLACK, h = bb[o + 3] - bb[o + 2] - CELL_SLACK;
+            var o = j * 4;
+            for (var q = 0; q < samp.length + 1; q++) {
+              var px = q < samp.length ? samp[q][0] : nx, py = q < samp.length ? samp[q][1] : ny;
+              var X = px * ANG[j][0] + py * ANG[j][1], Y = -px * ANG[j][1] + py * ANG[j][0];
+              if (X < bb[o]) bb[o] = X; if (X > bb[o + 1]) bb[o + 1] = X;
+              if (Y < bb[o + 2]) bb[o + 2] = Y; if (Y > bb[o + 3]) bb[o + 3] = Y;
+            }
+            var w = bb[o + 1] - bb[o], h = bb[o + 3] - bb[o + 2];
             if ((w <= room.w && h <= room.h) || (w <= room.h && h <= room.w)) ok = true;
           }
           if (!ok) continue;
         }
-        moves.push({ type: type, a: a2, b: b2, k: k2, t: t2, s: s2, l: l2, r: r2, idx: idx + 1,
-                     lastC: lastC, firstC: firstC, ch: ch, runT: runT, runLen: runLen, runAt0: runAt0, hp: hp, bb: bb });
+        moves.push({ type: type, x: nx, y: ny, hd: nhd, t: nt, cnt: cnt, idx: idx + 1, samp: samp, len: nlen,
+                     lastDir: lastDir, ch: ch, runDir: runDir, runTurn: runTurn, runAt0: runAt0, hp: hp, bb: bb });
       }
       return { moves: moves, closes: closes };
     }
-    function apply(m) { stack.push(st); st = m; seq.push(m.type); used.add(key(m.a, m.b)); }
-    function undo() { used.delete(key(st.a, st.b)); seq.pop(); st = stack.pop(); }
+    function apply(m) {
+      var owner = st.idx, keys = [];
+      for (var i = 0; i < m.samp.length; i++) {
+        var px = m.samp[i][0], py = m.samp[i][1];
+        var hk = hexKey(px, py), o = occ.get(hk);
+        if (!o) { o = []; occ.set(hk, o); }
+        o.push(owner);
+        var nk = nkey(px, py), a = near.get(nk);
+        if (!a) { a = []; near.set(nk, a); }
+        a.push([px, py, m.samp[i][2]]);
+        keys.push(hk, nk);
+      }
+      undoKeys.push(keys);
+      stack.push(st); st = m; seq.push(m.type);
+    }
+    function undo() {
+      var keys = undoKeys.pop();
+      for (var i = 0; i < keys.length; i += 2) { occ.get(keys[i]).pop(); near.get(keys[i + 1]).pop(); }
+      seq.pop(); st = stack.pop();
+    }
     return { expand: expand, apply: apply, undo: undo, depth: function () { return stack.length; },
-             lastCurve: function () { return st.lastC; },
-             run: function () { return { t: st.runT, len: st.runLen }; } };
+             run: function () { return { dir: st.runDir, turn: st.runTurn }; } };
   }
 
-  /* Vollständige Suche (Tiefensuche) */
-  function solve(opt, onProgress) {
-    var maxResults = opt.maxResults || 500;
-    var deadline = opt.deadline || (Date.now() + (opt.timeLimitMs || 15000));
-    // Priorisierung: statt der ersten werden die besten maxResults Strecken behalten
-    var prefer = opt.prefer, scoreF = prefer === 'fast' ? scoreFast : prefer === 'tech' ? scoreTech : null;
-    var rnd = (opt.random || scoreF) ? mulberry32(opt.seed || (Date.now() & 0xffffffff)) : null;
-    var sp, results = [], nodes = 0, stopped = false, reason = 'complete';
-    var passes = !!rnd; // zufällige Suche: in mehreren gestreuten Durchläufen
-    var seen = passes ? new Set() : null, foundTotal = 0, lastProg = Date.now();
-    var passEnd = deadline, passStopped = false;
+  /* ================= Suche =================
+     Ablauf: Vollständige Suche (fortsetzbar, feste Reihenfolge) und gestreute Stichproben wechseln sich in
+     kurzen Zeitscheiben ab. Alle Funde landen in einer Sammelbox. Erst am Ende wird daraus der Pool
+     möglichst vielfältig ausgewählt. Die Suche endet, sobald alles berechnet ist, keine neuen Formen mehr
+     kommen (nur „Egal“) oder das Zeitlimit erreicht ist. */
 
-    function prune() {
-      if (!scoreF) return;
-      results.sort(function (a, b) { return b.v - a.v; });
-      if (results.length > maxResults) results.length = maxResults;
+  /* Kurvenbild: Folge der Kurventeile ohne Geraden (zyklische Normalform).
+     Strecken, die sich nur durch die Lage der Geraden unterscheiden, haben dasselbe Kurvenbild. */
+  function curveSig(seq) { var c = seq.replace(/b/g, ''); return c ? minRotation(c) : ''; }
+
+  /* Sammelbox: alle gefundenen Strecken (Normalform) mit Gruppe (Teilezahl), Kurvenbild und Herkunft
+     (src 'smp' = gestreute Stichprobe, 'ex' = vollständige Suche; die ist einseitig, solange sie nicht fertig ist) */
+  var BAG_LIMIT = 200000, EX_LIMIT = 50000;
+  function makeBag() {
+    var map = new Map(), hits = 0, sigs = new Set();
+    return {
+      add: function (s, group, src) {
+        hits++;
+        var e = map.get(s);
+        if (e) { if (src === 'smp') e.src = 'smp'; return false; }
+        if (map.size >= BAG_LIMIT) return false;
+        var sig = curveSig(s);
+        map.set(s, { s: s, g: group || s.length, sig: sig, src: src || 'ex' });
+        sigs.add(sig);
+        return true;
+      },
+      full: function () { return map.size >= BAG_LIMIT; },
+      total: function () { return map.size; },
+      // Teilezahl vollständig berechnet → deren Funde sind nicht einseitig, zählen wie Stichproben
+      markGroup: function (g) { map.forEach(function (e) { if (e.g === g) e.src = 'smp'; }); },
+      stats: function () { return { hits: hits, uniq: map.size, sigs: sigs.size }; },
+      entries: function () { return Array.from(map.values()); }
+    };
+  }
+
+  /* Vielfältige Auswahl von höchstens max Strecken aus allen Funden:
+     reihum über die Teilezahlen (bySize) und darin reihum über die Kurvenbilder – je Runde eine weitere
+     Variante pro Kurvenbild. Mehr als variantCap Varianten je Kurvenbild nur, wenn alle Strecken bekannt
+     sind und noch Platz ist. Mit Wertung: innerhalb eines Kurvenbilds die besten zuerst, Kurvenbilder
+     nach ihrer besten Strecke; das Ergebnis ist nach Wertung sortiert. */
+  function selectDiverse(entries, max, cfg, allKnown, bySize) {
+    // Solange nicht alles berechnet ist, zuerst die Stichproben-Funde (gestreut); die Funde der
+    // vollständigen Suche (einseitig, alle aus demselben Bereich) füllen nur auf.
+    if (!allKnown) {
+      var smp = entries.filter(function (e) { return e.src === 'smp'; });
+      var first = selectCore(smp, max, cfg, false, bySize);
+      if (first.length >= max) return first;
+      var rest = entries.filter(function (e) { return e.src !== 'smp'; });
+      // nur nennenswert auffüllen, wenn die Stichproben kaum etwas gefunden haben; sonst höchstens 10 %
+      var room = first.length < 20 ? max - first.length : Math.min(max - first.length, Math.ceil(max * 0.1));
+      return first.concat(selectCore(rest, room, cfg, false, bySize));
     }
-    function snapshot() { if (!scoreF) return results.slice(); prune(); return results.map(function (r) { return r.s; }); }
-    function addResult(s) {
-      if (seen) { if (seen.has(s)) return; seen.add(s); }
-      foundTotal++;
-      if (!scoreF) {
-        results.push(s);
-        if (results.length >= maxResults) { stopped = true; reason = 'limit'; }
-        return;
+    return selectCore(entries, max, cfg, true, bySize);
+  }
+  function selectCore(entries, max, cfg, allKnown, bySize) {
+    if (max <= 0 || !entries.length) return [];
+    var rnd = cfg.rnd, scoreF = cfg.scoreF, cap = cfg.variantCap;
+    function shuffle(a) { for (var q = a.length - 1; q > 0; q--) { var z = Math.floor(rnd() * (q + 1)); var t = a[q]; a[q] = a[z]; a[z] = t; } return a; }
+    if (scoreF) entries.forEach(function (e) { if (e.v === undefined) e.v = scoreF(e.s); });
+    var sizes = new Map();
+    entries.forEach(function (e) {
+      var g = bySize ? e.g : 0;
+      if (!sizes.has(g)) sizes.set(g, new Map());
+      var m = sizes.get(g);
+      if (!m.has(e.sig)) m.set(e.sig, []);
+      m.get(e.sig).push(e);
+    });
+    var per = [];
+    sizes.forEach(function (m) {
+      var groups = [];
+      m.forEach(function (arr) {
+        if (scoreF) arr.sort(function (a, b) { return b.v - a.v; }); else shuffle(arr);
+        groups.push({ arr: arr, key: scoreF ? arr[0].v : rnd() });
+      });
+      groups.sort(function (a, b) { return b.key - a.key; });
+      var main = [], extra = [], longest = 0;
+      groups.forEach(function (g) { if (g.arr.length > longest) longest = g.arr.length; });
+      for (var r = 0; r < longest; r++) {
+        for (var j = 0; j < groups.length; j++) {
+          var a = groups[j].arr;
+          if (r < a.length) (r < cap ? main : extra).push(a[r]);
+        }
       }
-      results.push({ s: s, v: scoreF(s) });
-      if (results.length >= maxResults * 2) prune();
+      per.push({ main: main, extra: extra });
+    });
+    shuffle(per);
+    function roundRobin(field, out) {
+      var idx = per.map(function () { return 0; }), moved = true;
+      while (out.length < max && moved) {
+        moved = false;
+        for (var k = 0; k < per.length && out.length < max; k++) {
+          if (idx[k] < per[k][field].length) { out.push(per[k][field][idx[k]++]); moved = true; }
+        }
+      }
     }
+    var out = [];
+    roundRobin('main', out);
+    if (allKnown) roundRobin('extra', out);
+    if (scoreF) out.sort(function (a, b) { return b.v - a.v; });
+    return out.map(function (e) { return e.s; });
+  }
+
+  function searchConfig(opt) {
+    var prefer = opt.prefer;
+    return { max: opt.maxResults || 1000, prefer: prefer,
+             scoreF: prefer === 'fast' ? scoreFast : prefer === 'tech' ? scoreTech : null,
+             variantCap: Math.max(1, opt.variantCap || 5), passCap: Math.max(1, opt.passCap || 5),
+             timeMs: opt.timeLimitMs || 15000,
+             rnd: mulberry32(opt.seed || (Date.now() & 0xffffffff)) };
+  }
+
+  /* Eine (gestreute) Tiefensuche über einen Suchraum; neue Strecken gehen in pool (Sammelbox).
+     ctl: { deadline, rnd (null = feste Reihenfolge), prefer, passCap (0 = unbegrenzt), partial, giveUpAt, group, tick }
+     Ergebnis: reason 'complete' | 'time' | 'giveup' | 'full' | 'cap' */
+  var CURV = ORDER.filter(function (t) { return TYPES[t].dir !== 0; });
+  var LEFT = CURV.filter(function (t) { return TYPES[t].dir < 0; }), RIGHT = CURV.filter(function (t) { return TYPES[t].dir > 0; });
+  function runDfs(spOpt, pool, ctl) {
+    var sp = makeSpace(spOpt), nodes = 0, stop = null, fresh = 0, rnd = ctl.rnd, prefer = ctl.prefer;
+    // Teil-Neustart (ctl.partial): nach passCap neuen Strecken ein zufälliges Stück im Suchbaum zurückspringen
+    var unwind = -1, abandoned = false, got = 0;
     function shuffle(a) {
       for (var q = a.length - 1; q > 0; q--) { var z = Math.floor(rnd() * (q + 1)); var tmp = a[q]; a[q] = a[z]; a[z] = tmp; }
       return a;
     }
-
+    function orderFor() {
+      if (!rnd) return ORDER;
+      if (prefer === 'fast') return rnd() < 0.75 ? ['b'].concat(shuffle(CURV.slice())) : shuffle(ORDER.slice());
+      if (prefer === 'tech') {
+        if (rnd() >= 0.75) return shuffle(ORDER.slice());
+        var ru = sp.run();
+        if (ru.dir === 1 || ru.dir === -1) {
+          var same = ru.dir > 0 ? RIGHT : LEFT, opp = ru.dir > 0 ? LEFT : RIGHT;
+          var sameFirst = ru.turn < 4 ? true : ru.turn < 6 ? rnd() < 0.5 : false;
+          return (sameFirst ? shuffle(same.slice()).concat(shuffle(opp.slice())) : shuffle(opp.slice()).concat(shuffle(same.slice()))).concat(['b']);
+        }
+        return shuffle(CURV.slice()).concat(['b']);
+      }
+      return shuffle(ORDER.slice());
+    }
     function dfs() {
       nodes++;
-      if ((nodes & 8191) === 0) {
+      if ((nodes & 1023) === 0) {
         var now = Date.now();
-        if (now > deadline) { stopped = true; reason = 'time'; return; }
-        if (now > passEnd) { passStopped = true; return; }
-        if (onProgress && now - lastProg > 1000) {
-          lastProg = now;
-          onProgress({ nodes: nodes, found: foundTotal, results: snapshot() });
-        }
+        if (now > ctl.deadline) { stop = 'time'; return; }
+        if (ctl.giveUpAt && now > ctl.giveUpAt && !pool.total()) { stop = 'giveup'; return; }
+        if (ctl.tick) ctl.tick(1024);
       }
-      var order;
-      if (prefer === 'fast') {
-        // meist Geraden zuerst, manchmal ganz zufällig (verhindert Festfahren)
-        order = rnd() < 0.75 ? ['S'].concat(shuffle(['L', 'R'])) : shuffle(['S', 'L', 'R']);
-      } else if (prefer === 'tech') {
-        // Kurvenkombinationen aufbauen: erst mind. 2 Kurven in eine Richtung, dann Gegenkurve; Geraden zuletzt
-        var ru = sp.run(), same, first;
-        if (ru.t === 'L' || ru.t === 'R') {
-          same = ru.t;
-          var opp = same === 'R' ? 'L' : 'R';
-          first = ru.len === 1 ? same : ru.len === 2 ? (rnd() < 0.5 ? same : opp) : opp;
-        } else first = rnd() < 0.5 ? 'L' : 'R';
-        order = rnd() < 0.75 ? [first, first === 'R' ? 'L' : 'R', 'S'] : shuffle(['S', 'L', 'R']);
-      } else {
-        order = rnd ? shuffle(['S', 'R', 'L']) : ['S', 'R', 'L'];
-      }
-      var ex = sp.expand(order);
+      var ex = sp.expand(orderFor());
       for (var c = 0; c < ex.closes.length; c++) {
-        addResult(ex.closes[c]);
-        if (stopped) return;
+        if (!pool.add(ex.closes[c], ctl.group, 'smp')) continue;
+        fresh++; got++;
+        if (pool.full()) { stop = 'full'; return; }
+        if (ctl.passCap && fresh >= ctl.passCap) {
+          if (!ctl.partial) { stop = 'cap'; return; }
+          unwind = Math.floor(rnd() * sp.depth() * 0.6); fresh = 0; abandoned = true; return;
+        }
       }
       for (var i = 0; i < ex.moves.length; i++) {
         sp.apply(ex.moves[i]);
         dfs();
         sp.undo();
-        if (stopped || passStopped) return;
+        if (stop) return;
+        if (unwind >= 0) { if (sp.depth() > unwind) return; unwind = -1; }
       }
     }
+    dfs();
+    return { reason: stop || (abandoned ? 'cap' : 'complete'), nodes: nodes, fresh: got };
+  }
 
-    if (!passes) { sp = makeSpace(opt); dfs(); }
-    else {
-      // Viele kurze, zufällig gewichtete Durchläufe statt einer langen Tiefensuche:
-      // so wird der ganze Suchraum gestreut abgedeckt. Ist ein Durchlauf komplett, ist alles durchsucht.
-      var passMs = 250;
-      while (!stopped) {
-        sp = makeSpace(opt); passStopped = false;
-        passEnd = Math.min(deadline, Date.now() + passMs);
-        dfs();
-        if (!passStopped && !stopped) { reason = 'complete'; break; }
-        passMs = Math.min(passMs * 1.5, 4000);
+  /* Fortsetzbare vollständige Suche (feste Reihenfolge, eigener Stapel statt Rekursion):
+     step(deadline) rechnet weiter, bis fertig ('complete'), Zeit um ('time') oder Sammelbox voll ('full'). */
+  function makeExhaust(spOpt, bag, group, timeMs) {
+    // Vorab-Schätzung des Suchraums: viel größer als im Zeitlimit machbar (≈ 1 Mio. Schritte/s, Faktor 20 Reserve)
+    // → vollständige Suche gar nicht erst versuchen, die Zeit geht ganz an die Stichproben
+    if (timeMs && estimate(spOpt, 40).nodes > 20 * 1000 * timeMs) {
+      return { step: function () { return 'full'; }, done: function () { return false; } };
+    }
+    var sp = makeSpace(spOpt), frames = [], done = false, n = 0, found = 0;
+    function take(ex) {
+      for (var c = 0; c < ex.closes.length; c++) if (bag.add(ex.closes[c], group, 'ex')) found++;
+      frames.push({ m: ex.moves, i: 0 });
+    }
+    take(sp.expand(ORDER));
+    return {
+      step: function (deadline, tick) {
+        while (frames.length) {
+          if ((++n & 1023) === 0) { if (tick) tick(1024); if (Date.now() > deadline) return 'time'; }
+          // zu viele Strecken, um in vertretbarer Zeit alles zu berechnen → aufgeben
+          if (bag.full() || found > EX_LIMIT) return 'full';
+          var f = frames[frames.length - 1];
+          if (f.i >= f.m.length) { frames.pop(); if (frames.length) sp.undo(); continue; }
+          sp.apply(f.m[f.i++]);
+          take(sp.expand(ORDER));
+        }
+        done = true;
+        bag.markGroup(group);
+        return 'complete';
+      },
+      done: function () { return done; }
+    };
+  }
+
+  /* Zeitscheiben: abwechselnd vollständige Suche (exList der Reihe nach) und eine gestreute Stichprobe.
+     Ergebnis: 'complete' (alles berechnet) | 'saturated' | 'time' | 'giveup' */
+  function schedule(exList, sampleOpt, bag, cfg, ctl) {
+    var exI = 0, exDead = false, skipped = false;
+    var win = bag.stats(), winStart = Date.now(), stall = Math.max(3000, cfg.timeMs * 0.1);
+    while (exI < exList.length && exList[exI].done()) exI++;
+    if (exI >= exList.length) return 'complete';
+    // nächste vollständige Suche; eine zu große wird übersprungen (dann ist am Ende nicht alles bekannt)
+    function advance(r) {
+      if (r === 'complete' || r === 'full') { exI++; if (r === 'full') skipped = true; }
+      if (exI >= exList.length) exDead = true;
+    }
+    while (true) {
+      var now = Date.now();
+      if (now >= ctl.deadline) return 'time';
+      if (ctl.giveUpAt && now > ctl.giveUpAt && !bag.total()) return 'giveup';
+      // 1) vollständige Suche ein Stück weiter
+      if (!exDead) {
+        advance(exList[exI].step(Math.min(ctl.deadline, now + 150), ctl.tick));
+        if (exDead && !skipped) return 'complete';
+      }
+      // 2) gestreute Stichprobe
+      var so = sampleOpt();
+      if (so) runDfs(so, bag, { deadline: Math.min(ctl.deadline, Date.now() + 250), rnd: cfg.rnd, prefer: cfg.prefer,
+                                partial: true, passCap: cfg.passCap, giveUpAt: ctl.giveUpAt, group: so.targetN, tick: ctl.tick });
+      // 3) Sättigung (nur „Egal“): viele Treffer, aber seit einer Weile kein neues Kurvenbild mehr.
+      //    Läuft die vollständige Suche noch, bekommt sie eine Gnadenfrist (doppelte Fensterzeit) allein –
+      //    wird sie fertig, sind alle Strecken bekannt.
+      if (!cfg.scoreF && Date.now() - winStart > stall) {
+        var s2 = bag.stats();
+        if (s2.hits - win.hits >= 200 && s2.sigs === win.sigs) {
+          if (exDead) return 'saturated';
+          var grace = Math.min(ctl.deadline, Date.now() + stall * 2);
+          while (!exDead) {
+            var rg = exList[exI].step(grace, ctl.tick);
+            if (rg === 'time') break;
+            advance(rg);
+          }
+          return exDead && !skipped ? 'complete' : 'saturated';
+        }
+        win = s2; winStart = Date.now();
       }
     }
-    return { results: snapshot(), nodes: nodes, reason: reason, found: foundTotal };
+  }
+
+  function outReason(r) { return r === 'complete' ? 'complete' : r === 'saturated' ? 'saturated' : 'time'; }
+
+  /* Fortschritt: Zähler jede Sekunde, eine Zwischenauswahl (für „Jetzt beenden“) alle 4 s */
+  function ticker(onProgress, snap, extra) {
+    var nodes = 0, last = 0, lastSnap = 0, snapRes = [];
+    return {
+      tick: function (n) {
+        nodes += n;
+        var now = Date.now();
+        if (!onProgress || now - last < 1000) return;
+        last = now;
+        var s = snap();
+        if (now - lastSnap > 4000) { lastSnap = now; snapRes = s.select(); }
+        var p = { nodes: nodes, found: s.found, results: snapRes };
+        for (var k in extra) p[k] = extra[k];
+        onProgress(p);
+      },
+      nodes: function () { return nodes; }
+    };
   }
 
   /* Knuth-Schätzer: Größe des Suchbaums und Anzahl Lösungen per Zufallsproben */
   function estimate(opt, budgetMs) {
     var sp = makeSpace(opt), rnd = mulberry32(12345), end = Date.now() + budgetMs;
-    var probes = 0, nodeSum = 0, solSum = 0, ORDER = ['S', 'R', 'L'];
+    var probes = 0, nodeSum = 0, solSum = 0;
     while (Date.now() < end || probes < 20) {
       var w = 1;
       while (true) {
@@ -656,29 +977,113 @@ function createTrackCore() {
     return { nodes: nodeSum / probes, sols: solSum / probes, probes: probes };
   }
 
-  /* "Möglichst alle Teile": von der vollen Teilezahl abwärts suchen */
+  /* Teilezahlen, mit denen eine geschlossene Strecke rechnerisch möglich ist (absteigend) */
   function levels(opt) {
-    var S = opt.S | 0, L = opt.L | 0, R = opt.R | 0, out = [];
-    for (var N = S + L + R; N >= Math.max(6, opt.minPieces | 0); N--) if (slotsFeasible(0, S, L, R, N, true)) out.push(N);
+    var cnt = countsArr(opt.counts), total = 0, out = [];
+    cnt.forEach(function (c) { total += c; });
+    for (var N = total; N >= Math.max(4, opt.minPieces | 0); N--) if (exactFeasible(cnt, N)) out.push(N);
     return out;
   }
+
+  /* Eine feste Teilezahl */
+  function solveOne(o, cfg, deadline, giveUpAt, onProgress, extra) {
+    var bag = makeBag(), ex = makeExhaust(o, bag, o.targetN, cfg.timeMs), r = 'time';
+    var tk = ticker(onProgress, function () {
+      return { found: bag.total(), select: function () { return selectDiverse(bag.entries(), cfg.max, cfg, false, false); } };
+    }, extra);
+    r = schedule([ex], function () { return o; }, bag, cfg, { deadline: deadline, giveUpAt: giveUpAt, tick: tk.tick });
+    return { r: r, bag: bag, nodes: tk.nodes(),
+             results: selectDiverse(bag.entries(), cfg.max, cfg, r === 'complete', false) };
+  }
+
+  /* Einzelne Teilezahl (opt.targetN), z. B. für Tests */
+  function solve(opt, onProgress) {
+    var cfg = searchConfig(opt), o = {}; for (var p in opt) o[p] = opt[p];
+    var x = solveOne(o, cfg, Date.now() + cfg.timeMs, 0, onProgress, {});
+    return { results: x.results, nodes: x.nodes, reason: outReason(x.r), found: x.bag.total() };
+  }
+
+  /* "Möglichst alle Teile": von der vollen Teilezahl abwärts. Findet eine Teilezahl in der Hälfte der
+     Restzeit nichts, wird die nächstkleinere versucht (skipped = übersprungene, nicht ausgeschlossene Zahl). */
   function solveMax(opt, onProgress) {
-    var total = (opt.S | 0) + (opt.L | 0) + (opt.R | 0);
-    var deadline = Date.now() + (opt.timeLimitMs || 15000), nodes = 0, lv = levels(opt);
+    var cfg = searchConfig(opt), total = countsArr(opt.counts).reduce(function (a, b) { return a + b; }, 0);
+    var deadline = Date.now() + cfg.timeMs, lv = levels(opt), skipped = 0, nodes = 0;
     for (var i = 0; i < lv.length; i++) {
-      var N = lv[i];
-      if (onProgress) onProgress({ nodes: nodes, found: 0, N: N });
+      var N = lv[i], remaining = deadline - Date.now();
+      if (remaining <= 0) break;
       var o = {}; for (var p in opt) o[p] = opt[p];
-      o.targetN = N; o.deadline = deadline;
-      var res = solve(o, function (pr) {
-        if (onProgress) onProgress({ nodes: nodes + pr.nodes, found: pr.found, N: N, results: pr.results, total: total });
-      });
-      nodes += res.nodes;
-      if (res.results.length || res.reason !== 'complete') {
-        return { results: res.results, nodes: nodes, reason: res.reason, N: N, total: total, found: res.found };
-      }
+      o.targetN = N;
+      var x = solveOne(o, cfg, deadline, i < lv.length - 1 ? Date.now() + Math.max(400, remaining * 0.5) : 0,
+                       onProgress, { N: N, total: total });
+      nodes += x.nodes;
+      if (x.results.length) return { results: x.results, nodes: nodes, reason: outReason(x.r), N: N, total: total,
+                                     found: x.bag.total(), skipped: skipped };
+      if (x.r === 'giveup' || x.r === 'time') { if (!skipped) skipped = N; if (x.r === 'time') break; }
     }
-    return { results: [], nodes: nodes, reason: 'complete', N: 0, total: total, found: 0 };
+    return { results: [], nodes: nodes, reason: skipped ? 'time' : 'complete', N: skipped, total: total, found: 0, skipped: skipped };
+  }
+
+  /* Zufällige Zielzusammensetzung mit N Teilen aus dem Bestand inv (ungleich gewichtet für Vielfalt),
+     mit mindestens einer Geraden und einer Gesamtdrehung von ±360°. null, wenn das nicht gelingt. */
+  function compose(inv, N, rnd) {
+    var k, u = inv.map(function () { return 0; });
+    var w = inv.map(function (c) { return c > 0 ? 0.05 + rnd() * rnd() : 0; });
+    for (var n = 0; n < N; n++) {
+      var tot = 0; for (k = 0; k < NT; k++) tot += w[k] * (inv[k] - u[k]);
+      if (tot <= 0) return null;
+      var r = rnd() * tot;
+      for (k = 0; k < NT - 1; k++) { r -= w[k] * (inv[k] - u[k]); if (r <= 0) break; }
+      while (inv[k] - u[k] <= 0) k = (k + 1) % NT;
+      u[k]++;
+    }
+    function turnSum() { var s = 0; for (var j = 0; j < NT; j++) s += u[j] * TURN_ARR[j]; return s; }
+    if (!u[0]) {                                   // eine Gerade muss dabei sein (Start)
+      if (!inv[0]) return null;
+      var used = []; for (k = 1; k < NT; k++) if (u[k]) used.push(k);
+      if (!used.length) return null;
+      u[used[Math.floor(rnd() * used.length)]]--; u[0]++;
+    }
+    var s = turnSum(), T = Math.abs(FULL - s) <= Math.abs(-FULL - s) ? FULL : -FULL;
+    for (var it = 0; it < 300 && s !== T; it++) {  // zufällige Tauschschritte Richtung ±360°
+      var d = T - s, cand = [];
+      for (var a = 0; a < NT; a++) if (u[a] > (a === 0 ? 1 : 0)) for (var b = 0; b < NT; b++) {
+        if (b === a || u[b] >= inv[b]) continue;
+        if (Math.abs(d - (TURN_ARR[b] - TURN_ARR[a])) < Math.abs(d)) cand.push([a, b]);
+      }
+      if (!cand.length) return null;
+      var pick = cand[Math.floor(rnd() * cand.length)];
+      u[pick[0]]--; u[pick[1]]++; s = turnSum();
+    }
+    return s === T ? u : null;
+  }
+
+  /* Freie Suche (höchstens die vorhandenen Teile, Teilezahl zwischen min und max).
+     Vollständige Suche der Reihe nach von der kleinsten Teilezahl an; Stichproben mit zufälliger
+     Teilezahl (gleichmäßig unter den noch nicht vollständigen) und zufälliger Zusammensetzung. */
+  function solveRange(opt, onProgress) {
+    var cfg = searchConfig(opt), inv = countsArr(opt.counts);
+    var lv = levels(opt).filter(function (N) { return !opt.maxPieces || N <= opt.maxPieces; }).reverse();
+    if (!lv.length) return { results: [], nodes: 0, reason: 'complete', found: 0 };
+    var bag = makeBag();
+    var exList = lv.map(function (N) { var o = {}; for (var p in opt) o[p] = opt[p]; o.targetN = N; return makeExhaust(o, bag, N, cfg.timeMs); });
+    var tk = ticker(onProgress, function () {
+      return { found: bag.total(), select: function () { return selectDiverse(bag.entries(), cfg.max, cfg, false, true); } };
+    }, {});
+    var r = schedule(exList, function () {
+      var open = lv.filter(function (N, k) { return !exList[k].done(); });
+      if (!open.length) return null;
+      var N = open[Math.floor(cfg.rnd() * open.length)], o2 = {};
+      for (var q in opt) o2[q] = opt[q];
+      o2.targetN = N;
+      var u = compose(inv, N, cfg.rnd);
+      if (u) {                                   // Zielzusammensetzung mit etwas Spielraum (+1 je Teil)
+        o2.counts = {};
+        ORDER.forEach(function (t, k) { o2.counts[t] = Math.min(inv[k], u[k] + (inv[k] ? 1 : 0)); });
+      }
+      return o2;
+    }, bag, cfg, { deadline: Date.now() + cfg.timeMs, tick: tk.tick });
+    return { results: selectDiverse(bag.entries(), cfg.max, cfg, r === 'complete', true), nodes: tk.nodes(),
+             reason: outReason(r), found: bag.total() };
   }
 
   /* Geschätzte Suchdauer in Sekunden (für die Zeitlimit-Warnung) */
@@ -695,16 +1100,37 @@ function createTrackCore() {
         total += need(e);
         if (e.sols >= 0.5) { found = true; break; }
       }
-      if (!found) total *= 2; // es müssen noch weitere Stufen durchsucht werden
+      if (!found) total *= 2;
     }
     return total / Math.max(1, nodesPerMs) / 1000;
   }
 
+  /* Prüft eine konkrete Strecke Teil für Teil gegen alle Regeln.
+     Liefert { ok, at (Index des ersten unzulässigen Teils), closed } */
+  function validate(seq) {
+    var s = minRotation(seq), counts = {}, i;
+    for (i = 0; i < s.length; i++) counts[s[i]] = (counts[s[i]] || 0) + 1;
+    var sp = makeSpace({ counts: counts, targetN: s.length, minPieces: 4 });
+    for (i = 0; i < s.length; i++) {
+      var ex = sp.expand([s[i]]);
+      if (i === s.length - 1) return { ok: ex.closes.indexOf(s) >= 0, at: i, seq: s, closed: geometry(s).closed };
+      if (!ex.moves.length) return { ok: false, at: i, seq: s, closed: geometry(s).closed };
+      sp.apply(ex.moves[0]);
+    }
+    return { ok: false, at: s.length, seq: s, closed: false };
+  }
+
+  /* Größtmögliche Netto-Drehung (für die Vorprüfung im Formular) */
+  function canTurnFull(counts) {
+    var cnt = countsArr(counts), pos = 0, neg = 0;
+    for (var k = 0; k < NT; k++) { if (TURN_ARR[k] > 0) pos += cnt[k] * TURN_ARR[k]; else neg -= cnt[k] * TURN_ARR[k]; }
+    return pos >= FULL || neg >= FULL;
+  }
+
   return {
-    solve: solve, solveMax: solveMax, estimateSeconds: estimateSeconds,
+    solve: solve, solveMax: solveMax, solveRange: solveRange, curveSig: curveSig, estimateSeconds: estimateSeconds, estimate: estimate, canTurnFull: canTurnFull, validate: validate,
     geometry: geometry, minRotation: minRotation, shapeFeatures: shapeFeatures, extents: extents,
-    scoreFast: scoreFast, scoreTech: scoreTech,
-    RADIUS: RADIUS, hv: hv
+    scoreFast: scoreFast, scoreTech: scoreTech, TYPES: TYPES, ORDER: ORDER, hv: hv
   };
 }
 </script>
@@ -712,28 +1138,104 @@ function createTrackCore() {
 (function () {
   var core = createTrackCore();
   var $ = function (id) { return document.getElementById(id); };
-  var NAMES = { S: 'Gerade', L: '60° Links', R: '60° Rechts' };
-  var LETTER = { S: 'G', L: 'L', R: 'R' };
+  var T = core.TYPES, ORDER = core.ORDER;
+  var NAMES = {}; ORDER.forEach(function (t) { NAMES[t] = T[t].name; });
+  // Kurzbezeichnungen für Karten und Bauanleitung
+  var SHORT = { b: 'Gerade', c: '60° L', d: '60° R', e: 'Haarnadel L', f: 'Haarnadel R',
+                h: '30° L', i: '30° R', k: '30° kurz L', l: '30° kurz R' };
+  var LETTER = { b: 'G', c: '60L', d: '60R', e: 'HL', f: 'HR', h: '30L', i: '30R', k: 'k30L', l: 'k30R' };
+  // Anordnung der Teile-Eingabe: Gerade, dann Links/Rechts-Paare
+  var MAIN = ['b', 'c', 'd', 'e', 'f'], MORE = ['h', 'i', 'k', 'l'];   // MORE steckt im Menü „Weitere Teile“
+  var LAYOUT = MAIN.concat(MORE);
+  var DEFAULT_CNT = { b: 7, c: 4, d: 10 };
   // Maße aus dem App-Editor kalibriert (Beispielstrecke dort: 1,75 m × 3,59 m)
   var PIECE_M = 0.4311;   // Länge einer Geraden = Wabenbreite
   var ROAD_M = 0.2566;    // Breite der Fahrbahn inkl. Bordsteine
+  var AUTO_LIMIT_S = 120; // Zeitlimit „automatisch“: höchstens so viele Sekunden
   var results = [];
   var worker = null;
 
+  /* ---------- Teile-Eingabe ---------- */
+  function pieceHtml(t) {
+    return '<div class="piece' + (t === 'b' ? ' wide' : '') + '"><span id="ico_' + t + '"></span><div class="pl">' +
+      '<label for="cnt_' + t + '">' + NAMES[t] + '</label>' +
+      '<span class="stw"><button type="button" class="sb" data-st="1" data-t="' + t + '" aria-label="' + NAMES[t] + ' erhöhen">▲</button>' +
+      '<input id="cnt_' + t + '" type="number" min="0" max="99" value="' + (DEFAULT_CNT[t] || 0) + '">' +
+      '<button type="button" class="sb" data-st="-1" data-t="' + t + '" aria-label="' + NAMES[t] + ' verringern">▼</button></span></div></div>';
+  }
+  $('pieces').innerHTML = MAIN.map(pieceHtml).join('');
+  $('piecesMore').innerHTML = MORE.map(pieceHtml).join('');
+  function updatePieceMarks() {
+    LAYOUT.forEach(function (t) { $('cnt_' + t).closest('.piece').classList.toggle('used', num('cnt_' + t, 0) > 0); });
+    var more = MORE.reduce(function (a, t) { return a + Math.max(0, num('cnt_' + t, 0) | 0); }, 0);
+    $('moreActive').textContent = more ? more + ' Teile' : '';
+    updateSizeRange();
+  }
+
+  /* ---------- Teile pro Strecke (Doppel-Schieberegler) ---------- */
+  var maxPinned = true;   // Max-Griff bleibt am rechten Ende (= alle Teile), bis man ihn bewegt
+  function totalPieces() { return LAYOUT.reduce(function (a, t) { return a + Math.max(0, num('cnt_' + t, 0) | 0); }, 0); }
+  function updateSizeRange() {
+    var total = Math.max(4, totalPieces()), mn = $('minPieces'), mx = $('maxPieces');
+    mn.max = total; mx.max = total;
+    if (maxPinned || +mx.value > total) mx.value = total;
+    if (+mn.value > total) mn.value = total;
+    if (+mn.value > +mx.value) mn.value = mx.value;
+    renderSize();
+  }
+  function renderSize() {
+    var mn = $('minPieces'), mx = $('maxPieces'), exact = $('exact').checked;
+    var lo = +mn.min, hi = +mn.max, a = +mn.value, b = exact ? hi : +mx.value;
+    $('dual').classList.toggle('single', exact);
+    // Griffmitte: p % der Breite, korrigiert um die halbe Griffbreite (20 px)
+    function pct(v) { return hi > lo ? (v - lo) / (hi - lo) * 100 : 0; }
+    var pa = pct(a), pb = pct(b);
+    $('dualFill').style.left = 'calc(' + pa.toFixed(2) + '% + ' + (10 - pa * 0.2).toFixed(2) + 'px)';
+    $('dualFill').style.right = 'calc(' + (100 - pb).toFixed(2) + '% - ' + (10 - pb * 0.2).toFixed(2) + 'px)';
+    $('sizeLabel').textContent = exact ? 'mind. ' + a + ' – alle (' + hi + ')' : a + ' – ' + b;
+    $('scaleMin').textContent = lo; $('scaleMax').textContent = hi;
+    // liegen beide Griffe ganz rechts, muss der Min-Griff greifbar bleiben
+    mn.style.zIndex = (a >= hi) ? 3 : 1; mx.style.zIndex = 2;
+  }
+  $('minPieces').addEventListener('input', function () {
+    if (!$('exact').checked && +this.value > +$('maxPieces').value) this.value = $('maxPieces').value;
+    renderSize();
+  });
+  $('maxPieces').addEventListener('input', function () {
+    if (+this.value < +$('minPieces').value) this.value = $('minPieces').value;
+    maxPinned = (+this.value >= +this.max);
+    renderSize();
+  });
+  $('exact').addEventListener('change', function () {
+    if (!this.checked && +$('minPieces').value > +$('maxPieces').value) $('minPieces').value = $('maxPieces').value;
+    renderSize();
+  });
+
   /* ---------- Einstellungen merken ---------- */
-  var FIELDS = ['cntS', 'cntL', 'cntR', 'exact', 'minPieces', 'maxResults', 'timeLimit', 'random',
-                'roomW', 'roomH', 'minLongS', 'minChanges', 'maxChanges', 'minHairpins', 'maxHairpins'];
+  var FIELDS = ORDER.map(function (t) { return 'cnt_' + t; }).concat(['exact', 'minPieces', 'maxPieces', 'maxResults', 'timeLimit',
+                'roomW', 'roomH', 'minLongS', 'minChanges', 'maxChanges', 'minHairpins', 'maxHairpins']);
   try {
     var saved = JSON.parse(localStorage.getItem('chsg-settings') || '{}');
+    // Einstellungen aus v1.4 übernehmen (damals nur Gerade / 60° L / 60° R)
+    if (saved.cnt_b === undefined && saved.cntS !== undefined) { saved.cnt_b = saved.cntS; saved.cnt_c = saved.cntL; saved.cnt_d = saved.cntR; }
+    // alter Standard „2000 Ergebnisse“ → neuer Standard: Pool mit 1000 Strecken
+    if (!saved.pool15 && +saved.maxResults === 2000) saved.maxResults = 1000;
+    // alter Standard „15 s“ → neuer Standard: automatisch (leer)
+    if (!saved.auto16 && +saved.timeLimit === 15) saved.timeLimit = '';
     FIELDS.forEach(function (f) {
       if (saved[f] === undefined) return;
       if ($(f).type === 'checkbox') $(f).checked = saved[f]; else $(f).value = saved[f];
     });
+    if (saved.maxPinned !== undefined) maxPinned = !!saved.maxPinned;
+    // weitere Teile in Benutzung → Menü gleich aufgeklappt
+    if (MORE.some(function (t) { return (+saved['cnt_' + t] || 0) > 0; })) $('morePieces').open = true;
   } catch (e) {}
   function saveSettings() {
     var o = {};
     FIELDS.forEach(function (f) { o[f] = $(f).type === 'checkbox' ? $(f).checked : $(f).value; });
     o.char = charValue();
+    o.maxPinned = maxPinned;
+    o.pool15 = true; o.auto16 = true;
     try { localStorage.setItem('chsg-settings', JSON.stringify(o)); } catch (e) {}
   }
 
@@ -741,17 +1243,17 @@ function createTrackCore() {
   function roadWidthUnits() { return ROAD_M / PIECE_M; }
 
   /* Streckencode der Carrera HYBRID App (aus Beispielcodes der App entschlüsselt):
-     Teilefolge in Fahrtrichtung ab dem Teil NACH der Start-Geraden, lauflängenkodiert,
-     b = Gerade, c = 60° Links, d = 60° Rechts, Zahl davor = Anzahl in Folge; am Ende a = Start-Gerade.
-     Beispiel: Start, 3× Rechts, Gerade, 3× Rechts  ->  "3db3da".
+     Teilefolge in Fahrtrichtung ab dem Teil NACH der Start-Geraden, lauflängenkodiert
+     (Zahl davor = Anzahl in Folge), am Ende a = Start-Gerade. Die Buchstaben sind dieselben
+     wie intern: b Gerade, c/d 60° L/R, e/f Haarnadel L/R, h/i 30° L/R, k/l 30° kurz L/R.
+     Beispiel: Start, 3× 60° Rechts, Gerade, 3× 60° Rechts  ->  "3db3da".
      seq muss mit der Start-Geraden beginnen (siehe startOnStraight). */
-  var APP_LETTER = { S: 'b', L: 'c', R: 'd' };
   function appCode(seq) {
-    if (seq[0] !== 'S') return '';
+    if (seq[0] !== 'b') return '';
     var body = seq.slice(1), out = '', i = 0;
     while (i < body.length) {
       var j = i; while (j < body.length && body[j] === body[i]) j++;
-      out += (j - i > 1 ? (j - i) : '') + APP_LETTER[body[i]];
+      out += (j - i > 1 ? (j - i) : '') + body[i];
       i = j;
     }
     return out + 'a';
@@ -762,8 +1264,8 @@ function createTrackCore() {
   function startOnStraight(seq) {
     var n = seq.length, best = -1, bestLen = 0;
     for (var i = 0; i < n; i++) {
-      if (seq[i] !== 'S' || seq[(i - 1 + n) % n] === 'S') continue; // Beginn einer Geraden-Folge
-      var len = 0; while (len < n && seq[(i + len) % n] === 'S') len++;
+      if (seq[i] !== 'b' || seq[(i - 1 + n) % n] === 'b') continue; // Beginn einer Geraden-Folge
+      var len = 0; while (len < n && seq[(i + len) % n] === 'b') len++;
       if (len > bestLen) { bestLen = len; best = i; }
     }
     if (best < 0) return seq;
@@ -783,40 +1285,49 @@ function createTrackCore() {
   function polyStr(pts) { return pts.map(function (p) { return p[0].toFixed(3) + ',' + p[1].toFixed(3); }).join(' '); }
 
   /* room (optional, in m): Ausrichtung bevorzugen, in der die Strecke in den Raum passt */
+  /* Kennzahlen einer Strecke (schnell, für Sortierung und Karten). Die Zeichengeometrie entsteht erst
+     bei Bedarf in ensureGeo(). room (optional, in m): Ausrichtung bevorzugen, in der die Strecke passt. */
   function stats(seq, room) {
-    var g = core.geometry(seq, 16), ru = roadWidthUnits();
+    var ru = roadWidthUnits();
     // Strecke so drehen (in 30°-Schritten), dass der Platzbedarf minimal ist, im Querformat
     var best = null, ext = core.extents(seq);
     for (var j = 0; j < 6; j++) {
       var fw = (ext[j][0] + ru) * PIECE_M, fh = (ext[j][1] + ru) * PIECE_M, ar = fw * fh;
       var fits = !room || (fw <= room.w + 1e-6 && fh <= room.h + 1e-6) || (fw <= room.h + 1e-6 && fh <= room.w + 1e-6);
-      var cand = { ar: ar, fits: fits, deg: fh > fw ? j * 30 + 90 : j * 30 };
+      var cand = { ar: ar, fits: fits, fw: fw, fh: fh, deg: fh > fw ? j * 30 + 90 : j * 30 };
       if (!best || (cand.fits && !best.fits) || (cand.fits === best.fits && ar < best.ar - 1e-9)) best = cand;
     }
-    var ph2 = best.deg * Math.PI / 180, c2 = Math.cos(ph2), s2 = Math.sin(ph2);
-    function rot(p) { var x = p.x * c2 + p.y * s2, y = -p.x * s2 + p.y * c2; p.x = x; p.y = y; p.h += best.deg / 60; }
-    g.line.forEach(rot);
-    g.pieces.forEach(function (p) { rot(p); rot(p.mid); });
-    var w = roadWidthUnits() / 2, L = PIECE_M;
-    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    var c = {}; ORDER.forEach(function (t) { c[t] = 0; });
+    for (var i = 0; i < seq.length; i++) c[seq[i]]++;
+    var f = core.shapeFeatures(seq), bw = Math.min(best.fw, best.fh), bh = Math.max(best.fw, best.fh);
+    return { seq: seq, deg: best.deg, c: c, n: seq.length, bw: bw, bh: bh, area: bw * bh, aspect: bh / bw,
+             longS: f.longS, changes: f.changes, hairpins: f.hairpins, combos: f.combos,
+             fast: core.scoreFast(seq), tech: core.scoreTech(seq) };
+  }
+  /* Zeichengeometrie (gedreht) und Zeichenrahmen, einmal je Strecke */
+  function ensureGeo(r) {
+    if (r.g) return r;
+    var g = core.geometry(r.seq), ph = r.deg * Math.PI / 180, c2 = Math.cos(ph), s2 = Math.sin(ph);
+    function rot(p) { var x = p.x * c2 + p.y * s2, y = -p.x * s2 + p.y * c2; p.x = x; p.y = y; p.h += r.deg / 60; }
+    // jeden Punkt genau einmal drehen (Linie, Teilpunkte und Teilmitten teilen sich Objekte)
+    var done = new Set();
+    function rotOnce(p) { if (!done.has(p)) { done.add(p); rot(p); } }
+    g.line.forEach(rotOnce);
+    g.pieces.forEach(function (p) { rot(p); p.pts.forEach(rotOnce); rotOnce(p.mid); });
+    var w = roadWidthUnits() / 2, minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     [edgeLine(g.line, w), edgeLine(g.line, -w)].forEach(function (pts) {
       pts.forEach(function (p) {
         if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
         if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
       });
     });
-    var c = { S: 0, L: 0, R: 0 };
-    for (var i = 0; i < seq.length; i++) c[seq[i]]++;
-    var bw = (maxX - minX) * L, bh = (maxY - minY) * L;
-    var f = core.shapeFeatures(seq);
-    return { g: g, c: c, n: seq.length, bw: Math.min(bw, bh), bh: Math.max(bw, bh),
-             longS: f.longS, changes: f.changes, hairpins: f.hairpins, aspect: Math.max(bw, bh) / Math.min(bw, bh),
-             fast: core.scoreFast(seq), tech: core.scoreTech(seq), combos: f.combos,
-             area: bw * bh, box: [minX, minY, maxX, maxY] };
+    r.g = g; r.box = [minX, minY, maxX, maxY];
+    return r;
   }
 
   function trackSvg(seq, st, opts) {
     opts = opts || {};
+    ensureGeo(st);
     var g = st.g, w = roadWidthUnits(), pad = 0.4;
     var b = st.box;
     var vb = [b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad];
@@ -832,6 +1343,8 @@ function createTrackCore() {
     s += '<polygon points="' + polyStr(left) + '" fill="none" stroke="#fff" stroke-width="' + lw.toFixed(3) + '" stroke-dasharray="' + (lw * 1.5).toFixed(3) + '"/>';
     s += '<polygon points="' + polyStr(right) + '" fill="none" stroke="var(--red)" stroke-width="' + lw.toFixed(3) + '"/>';
     s += '<polygon points="' + polyStr(right) + '" fill="none" stroke="#fff" stroke-width="' + lw.toFixed(3) + '" stroke-dasharray="' + (lw * 1.5).toFixed(3) + '"/>';
+    // Haarnadeln wie in der App: breite, gestreifte Bordsteine (außen blau, innen rot)
+    g.pieces.forEach(function (p) { if (p.hairpin) s += hairpinCurbs(p.pts, w, lw); });
     // Stoßkanten der Teile; die Startlinie liegt am vorderen Ende der Start-Geraden (= Beginn von Teil 2)
     g.pieces.forEach(function (p, i) {
       var n = core.hv(p.h - 1.5), start = (i === 1 % g.pieces.length);
@@ -854,30 +1367,74 @@ function createTrackCore() {
     return s + '</svg>';
   }
 
+  /* Breite, gestreifte Bordsteine einer Haarnadel (Wiedererkennung wie in der App) */
+  function hairpinCurbs(pts, w, lw) {
+    var cw = lw * 2.6, off = w / 2 - cw / 2 + lw / 2, s = '';
+    var outer = edgeLine(pts, off), inner = edgeLine(pts, -off), dash = (cw * 0.9).toFixed(3);
+    s += '<polyline points="' + polyStr(outer) + '" fill="none" stroke="var(--blue)" stroke-width="' + cw.toFixed(3) + '"/>';
+    s += '<polyline points="' + polyStr(outer) + '" fill="none" stroke="#fff" stroke-width="' + cw.toFixed(3) + '" stroke-dasharray="' + dash + '"/>';
+    s += '<polyline points="' + polyStr(inner) + '" fill="none" stroke="var(--red)" stroke-width="' + cw.toFixed(3) + '"/>';
+    s += '<polyline points="' + polyStr(inner) + '" fill="none" stroke="#fff" stroke-width="' + cw.toFixed(3) + '" stroke-dasharray="' + dash + '"/>';
+    return s;
+  }
+
   function iconSvg(type) {
-    var seq = type;
-    var g = core.geometry(seq, 16), w = ROAD_M / PIECE_M;
-    var st = { g: g, box: null };
+    var g = core.geometry(type, 0.05), w = ROAD_M / PIECE_M;
     var left = edgeLine(g.line, w / 2), right = edgeLine(g.line, -w / 2);
     var all = left.concat(right), minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     all.forEach(function (p) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); });
-    var size = Math.max(maxX - minX, maxY - minY) + 0.3, cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    var size = Math.max(maxX - minX, maxY - minY) + 0.25, cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
     var lw = w * 0.09;
-    var s = '<svg viewBox="' + (cx - size / 2) + ' ' + (cy - size / 2) + ' ' + size + ' ' + size + '">';
+    var s = '<svg viewBox="' + (cx - size / 2).toFixed(3) + ' ' + (cy - size / 2).toFixed(3) + ' ' + size.toFixed(3) + ' ' + size.toFixed(3) + '" aria-hidden="true">';
     s += '<polyline points="' + polyStr(g.line.map(function (p) { return [p.x, -p.y]; })) + '" fill="none" stroke="var(--road)" stroke-width="' + w + '"/>';
     s += '<polyline points="' + polyStr(left) + '" fill="none" stroke="var(--blue)" stroke-width="' + lw + '"/>';
     s += '<polyline points="' + polyStr(right) + '" fill="none" stroke="var(--red)" stroke-width="' + lw + '"/>';
+    if (T[type].hairpin) s += hairpinCurbs(g.line, w, lw);
     return s + '</svg>';
   }
-  $('icoS').outerHTML = iconSvg('S').replace('<svg', '<svg id="icoS"');
-  $('icoL').outerHTML = iconSvg('L').replace('<svg', '<svg id="icoL"');
-  $('icoR').outerHTML = iconSvg('R').replace('<svg', '<svg id="icoR"');
+  LAYOUT.forEach(function (t) { $('ico_' + t).outerHTML = iconSvg(t); });
+  LAYOUT.forEach(function (t) { $('cnt_' + t).addEventListener('input', updatePieceMarks); });
+  // ▲▼ neben den Anzahlen
+  document.querySelector('.panel').addEventListener('click', function (e) {
+    var b = e.target.closest('.sb'); if (!b) return;
+    var inp = $('cnt_' + b.dataset.t), v = Math.max(0, Math.min(99, (num(inp.id, 0) | 0) + (+b.dataset.st)));
+    inp.value = v; updatePieceMarks();
+  });
+
+  /* ---------- Versteckter Debug-Schalter (5× auf die Versionsnummer klicken oder ?debug in der Adresse) ---------- */
+  var DEBUG_FIELDS = ['dbgVariants', 'dbgPass'];
+  try {
+    var dbg = JSON.parse(localStorage.getItem('chsg-debug') || '{}');
+    DEBUG_FIELDS.forEach(function (f) { if (dbg[f] !== undefined) $(f).value = dbg[f]; });
+    if (dbg.open || /[?&]debug\b/.test(location.search)) $('debugBox').hidden = false;
+  } catch (e) {}
+  function saveDebug() {
+    var o = { open: !$('debugBox').hidden };
+    DEBUG_FIELDS.forEach(function (f) { o[f] = $(f).value; });
+    try { localStorage.setItem('chsg-debug', JSON.stringify(o)); } catch (e) {}
+  }
+  DEBUG_FIELDS.forEach(function (f) { $(f).addEventListener('change', saveDebug); });
+  var verClicks = 0, verTimer = null;
+  document.querySelector('.ver').addEventListener('click', function () {
+    verClicks++; clearTimeout(verTimer); verTimer = setTimeout(function () { verClicks = 0; }, 1500);
+    if (verClicks >= 5) {
+      verClicks = 0; $('debugBox').hidden = !$('debugBox').hidden;
+      if (!$('debugBox').hidden) $('adv').open = true;
+      saveDebug();
+    }
+  });
+  updatePieceMarks();
 
   /* ---------- Favoriten (im Browser gespeichert) ---------- */
   // Schlüssel = kanonische Form der Strecke, damit sie unabhängig vom Startpunkt wiedererkannt wird
   var favs = [];
   try { favs = JSON.parse(localStorage.getItem('chsg-favs') || '[]'); } catch (e) { favs = []; }
   if (!Array.isArray(favs)) favs = [];
+  // Favoriten aus v1.4 (Schreibweise S/L/R) in die neue Schreibweise (b/c/d) übernehmen
+  if (favs.some(function (k) { return /[SLR]/.test(k); })) {
+    favs = favs.map(function (k) { return core.minRotation(k.replace(/S/g, 'b').replace(/L/g, 'c').replace(/R/g, 'd')); });
+    try { localStorage.setItem('chsg-favs', JSON.stringify(favs)); } catch (e) {}
+  }
   function favKey(seq) { return core.minRotation(seq); }
   function isFav(seq) { return favs.indexOf(favKey(seq)) >= 0; }
   function toggleFav(seq) {
@@ -932,6 +1489,7 @@ function createTrackCore() {
     function tie(a, b) { return b.n - a.n || a.area - b.area; }
     var f = {
       pieces: tie,
+      fewest: function (a, b) { return a.n - b.n || a.area - b.area; },
       compact: function (a, b) { return a.area - b.area || b.n - a.n; },
       square: function (a, b) { return a.aspect - b.aspect || tie(a, b); },
       narrow: function (a, b) { return a.bw - b.bw || tie(a, b); },
@@ -955,8 +1513,14 @@ function createTrackCore() {
     return score + 'Längste Gerade ' + r.longS + ' · ' + r.changes + ' Richtungswechsel · ' + r.hairpins + (r.hairpins === 1 ? ' Kehre' : ' Kehren');
   }
 
-  var RENDER_LIMIT = 300;
+  var PAGE = 100, pageShown = 0;   // Anzeige in Seiten zu 100 Strecken, „Weitere 100 anzeigen“
   var searchCountText = 'Noch keine Suche gestartet.';
+  /* Zusammensetzung einer Strecke, z. B. "7× Gerade · 4× 60° L · 10× 60° R" */
+  function compText(r, sep, long) {
+    return LAYOUT.filter(function (t) { return r.c[t]; })
+                 .map(function (t) { return r.c[t] + '× ' + (long ? NAMES[t] : SHORT[t]); }).join(sep);
+  }
+
   function render() {
     shown = view === 'favs' ? favResults() : results;
     sortResults(shown);
@@ -964,19 +1528,30 @@ function createTrackCore() {
       ? shown.length + ' Favorit' + (shown.length === 1 ? '' : 'en') + ' gespeichert.'
       : searchCountText;
     var el = $('results');
+    pageShown = 0;
     if (!shown.length) {
       el.innerHTML = '<div class="empty">' + (view === 'favs'
         ? 'Noch keine Favoriten. Fahre mit der Maus über eine Strecke und klicke auf das Herz.'
         : 'Keine Strecken gefunden.') + '</div>';
+      $('moreBtn').hidden = true;
       return;
     }
-    var html = '';
-    shown.slice(0, RENDER_LIMIT).forEach(function (r, i) {
-      html += '<div class="card" data-i="' + i + '">' + heartBtn(r.seq) + trackSvg(r.seq, r) +
-        '<div class="meta"><b>#' + (i + 1) + '</b> · <b>' + r.n + ' Teile</b> · ' + fmt(r.bw) + ' m × ' + fmt(r.bh) + ' m<br>' +
-        r.c.S + '× Gerade · ' + r.c.L + '× 60° Links · ' + r.c.R + '× 60° Rechts<br>' + shapeText(r) + '</div></div>';
-    });
-    el.innerHTML = html;
+    el.innerHTML = '';
+    showMore();
+  }
+  function cardHtml(r, i) {
+    return '<div class="card" data-i="' + i + '">' + heartBtn(r.seq) + trackSvg(r.seq, r) +
+      '<div class="meta"><b>#' + (i + 1) + '</b> · <b>' + r.n + ' Teile</b> · ' + fmt(r.bw) + ' m × ' + fmt(r.bh) + ' m<br>' +
+      compText(r, ' · ') + '<br>' + shapeText(r) + '</div></div>';
+  }
+  function showMore() {
+    var html = '', end = Math.min(shown.length, pageShown + PAGE);
+    for (var i = pageShown; i < end; i++) html += cardHtml(shown[i], i);
+    $('results').insertAdjacentHTML('beforeend', html);
+    pageShown = end;
+    var rest = shown.length - pageShown;
+    $('moreBtn').hidden = rest <= 0;
+    $('moreBtn').textContent = 'Weitere ' + Math.min(PAGE, rest) + ' anzeigen (' + pageShown + ' von ' + shown.length + ')';
   }
   $('results').addEventListener('click', function (e) {
     var c = e.target.closest('.card'); if (!c) return;
@@ -994,6 +1569,7 @@ function createTrackCore() {
   // Sortierung: Standard "Meiste Teile"; nur eine von Hand gewählte Sortierung wird gemerkt
   try { var savedSort = localStorage.getItem('chsg-sort'); if (savedSort) $('sort').value = savedSort; } catch (e) {}
   if (!$('sort').value) $('sort').value = 'pieces';
+  $('moreBtn').addEventListener('click', showMore);
   $('sort').addEventListener('change', function () {
     try { localStorage.setItem('chsg-sort', $('sort').value); } catch (e) {}
     render();
@@ -1017,7 +1593,7 @@ function createTrackCore() {
     $('mHeart').innerHTML = heartBtn(r.seq);
     $('mTitle').textContent = 'Strecke #' + (i + 1);
     $('mSvg').innerHTML = trackSvg(r.seq, r, { labels: true });
-    $('mInfo').innerHTML = '<b>' + r.n + ' Teile</b>: ' + r.c.S + '× Gerade, ' + r.c.L + '× 60° Links, ' + r.c.R + '× 60° Rechts<br>' +
+    $('mInfo').innerHTML = '<b>' + r.n + ' Teile</b>: ' + compText(r, ', ', true) + '<br>' +
       'Platzbedarf ' + fmt(r.bw) + ' m × ' + fmt(r.bh) + ' m<br>' + shapeText(r);
     $('mCode').textContent = appCode(r.seq);
     $('mCopy').textContent = 'Kopieren';
@@ -1027,12 +1603,12 @@ function createTrackCore() {
       var t = r.seq[j], k = j;
       while (k + 1 < r.seq.length && r.seq[k + 1] === t) k++;
       var cnt = k - j + 1;
-      list += '<li><span class="n">' + (cnt > 1 ? (j + 1) + '–' + (k + 1) : (j + 1)) + '</span><span class="tag t' + t + '">' + LETTER[t] + '</span>' +
+      list += '<li><span class="n">' + (cnt > 1 ? (j + 1) + '–' + (k + 1) : (j + 1)) + '</span><span class="tag t' + (T[t].dir < 0 ? 'L' : T[t].dir > 0 ? 'R' : 'S') + '">' + LETTER[t] + '</span>' +
               (cnt > 1 ? cnt + '× ' : '') + NAMES[t] + (j === 0 ? ' <i style="color:var(--muted)">(Start)</i>' : '') + '</li>';
       j = k + 1;
     }
     $('mList').innerHTML = list;
-    $('mSeq').textContent = r.seq.replace(/S/g, 'G');
+    $('mSeq').textContent = '';
     $('modal').classList.add('open');
   }
   $('mClose').onclick = function () { $('modal').classList.remove('open'); };
@@ -1064,7 +1640,7 @@ function createTrackCore() {
   function workerMain() {
     var core = createTrackCore();
     function run(o) {
-      var f = o.exact ? core.solveMax : core.solve;
+      var f = o.exact ? core.solveMax : core.solveRange;
       return f(o, function (p) {
         postMessage({ type: 'progress', nodes: p.nodes, found: p.found, N: p.N, total: p.total, results: p.results });
       });
@@ -1076,18 +1652,18 @@ function createTrackCore() {
         p.timeLimitMs = 1000;
         var t0 = Date.now();
         res = run(p);
-        if (res.reason !== 'time') { res.type = 'done'; postMessage(res); return; }
+        // Fertig nur, wenn nichts aus Zeitgründen übersprungen wurde (sonst evtl. zu wenige Teile)
+        if (res.reason !== 'time' && !res.skipped) { res.type = 'done'; postMessage(res); return; }
         var speed = res.nodes / Math.max(1, Date.now() - t0);
-        if (o.prefer) {
-          // Mit Fahrcharakter wird bewusst bis zum Zeitlimit gesucht. Gewarnt wird nur,
-          // wenn bis dahin voraussichtlich gar keine Strecke gefunden wird.
-          if (res.results.length) { postMessage({ type: 'estimate', seconds: 0 }); return; }
-          p = {}; for (k in o) p[k] = o[k];
-          p.maxResults = 1; delete p.prefer;
-          postMessage({ type: 'estimate', seconds: core.estimateSeconds(p, speed) });
-          return;
-        }
-        postMessage({ type: 'estimate', seconds: core.estimateSeconds(o, speed) });
+        // Gewarnt wird nur, wenn die Vorabprüfung noch gar keine Strecke gefunden hat:
+        // dann wird die Zeit bis zur ersten Strecke geschätzt.
+        // Mit Haarnadel- oder 30°-Teilen ist die Schätzung nicht verlässlich (riesiger Suchraum,
+        // die Suche weicht ohnehin auf kleinere Teilezahlen aus) → kein Warndialog.
+        var newParts = ['e', 'f', 'h', 'i', 'k', 'l'].some(function (t) { return (o.counts[t] | 0) > 0; });
+        if (res.results.length || newParts) { postMessage({ type: 'estimate', seconds: 0 }); return; }
+        p = {}; for (k in o) p[k] = o[k];
+        p.maxResults = 1; delete p.prefer;
+        postMessage({ type: 'estimate', seconds: core.estimateSeconds(p, speed) });
         return;
       }
       res = run(o); res.type = 'done'; postMessage(res);
@@ -1097,13 +1673,13 @@ function createTrackCore() {
     var src = 'var createTrackCore = ' + createTrackCore.toString() + ';\n(' + workerMain.toString() + ')();';
     return new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
   }
-  function runSync(opt) { return opt.exact ? core.solveMax(opt) : core.solve(opt); }
+  function runSync(opt) { return opt.exact ? core.solveMax(opt) : core.solveRange(opt); }
 
   /* ---------- Fahrcharakter ---------- */
   var CHAR_HINT = {
     '': '',
     fast: 'Bevorzugt lange Geraden und weite Bögen, vermeidet Spitzkehren und S-Kurven. Die Suche nutzt das Zeitlimit voll aus und behält die besten Strecken.',
-    tech: 'Bevorzugt Kurvenkombinationen (mind. zwei Kurven in eine Richtung, dann Gegenkurve) und Spitzkehren. Einfache Links-Rechts-Schlängel zählen nicht. Die Suche nutzt das Zeitlimit voll aus und behält die besten Strecken.'
+    tech: 'Bevorzugt Kurvenkombinationen (mind. 120° in eine Richtung, dann direkt Gegenkurve) und Spitzkehren. Einfache Links-Rechts-Schlängel zählen nicht. Die Suche nutzt das Zeitlimit voll aus und behält die besten Strecken.'
   };
   function charValue() { var c = document.querySelector('input[name="char"]:checked'); return c ? c.value : ''; }
   function setChar(v) { var el = document.querySelector('input[name="char"][value="' + (v || '') + '"]'); if (el) el.checked = true; }
@@ -1148,8 +1724,8 @@ function createTrackCore() {
   function niceUp(s) { for (var i = 0; i < NICE.length; i++) if (NICE[i] >= s) return NICE[i]; return NICE[NICE.length - 1]; }
   function fmtDur(s) {
     if (s < 90) return 'ca. ' + Math.max(1, Math.round(s)) + ' Sekunden';
-    if (s < 5400) return 'ca. ' + Math.round(s / 60) + ' Minuten';
-    return 'über ' + Math.floor(s / 3600) + ' Stunde' + (s >= 7200 ? 'n' : '');
+    if (s <= 1800) return 'ca. ' + Math.round(s / 60) + ' Minuten';
+    return 'mehr als 30 Minuten';
   }
   function askTimeLimit(estSec, curSec, onChoice) {
     var sugg = niceUp(estSec * 1.5), tooLong = estSec * 1.5 > 1800;
@@ -1206,25 +1782,35 @@ function createTrackCore() {
 
   function finish(res, t0, room) {
     stopToastTimer();
-    results = res.results.map(function (seq) { seq = startOnStraight(seq); var st = stats(seq, room); st.seq = seq; return st; });
-    var why = { complete: 'Suche vollständig – das sind alle Möglichkeiten.', time: 'Zeitlimit erreicht – es gibt evtl. noch weitere.',
-                limit: 'Max. Ergebnisse erreicht – es gibt evtl. noch weitere.',
-                stopped: 'Suche vorzeitig beendet – das sind die bisherigen Ergebnisse.' }[res.reason];
-    if (lastPrefer && res.found > results.length) {
-      why += ' Angezeigt: die ' + results.length.toLocaleString('de-DE') + ' ' + (lastPrefer === 'fast' ? 'schnellsten' : 'technischsten') +
-             ' von ' + res.found.toLocaleString('de-DE') + ' gefundenen Strecken.';
+    // Endkontrolle: jede Strecke wird vor der Anzeige erneut Teil für Teil geprüft (geschlossen, kreuzungsfrei)
+    var rejected = 0;
+    var valid = res.results.filter(function (seq) {
+      var ok = core.geometry(seq, 0.25).closed && core.validate(seq).ok;
+      if (!ok) rejected++;
+      return ok;
+    });
+    if (rejected && window.console) console.warn('Endkontrolle: ' + rejected + ' Strecke(n) verworfen');
+    results = valid.map(function (seq) { return stats(startOnStraight(seq), room); });
+    var why = { complete: 'Alle Möglichkeiten berechnet.', time: 'Zeitlimit erreicht – es gibt evtl. noch weitere.',
+                limit: 'Ergebnis-Pool voll – es gibt evtl. noch weitere.',
+                stopped: 'Suche vorzeitig beendet – das sind die bisherigen Ergebnisse.',
+                saturated: 'Es kamen keine neuen Streckenformen mehr hinzu – Suche beendet.' }[res.reason];
+    if (res.found > results.length) {
+      why += ' Aus ' + res.found.toLocaleString('de-DE') + ' gefundenen Strecken wurden die ' + results.length.toLocaleString('de-DE') + ' ' +
+             (lastPrefer === 'fast' ? 'schnellsten' : lastPrefer === 'tech' ? 'technischsten' : 'vielfältigsten') + ' ausgewählt.';
     }
     var pre = '';
     if (res.total !== undefined) {
       if (!res.results.length && res.reason === 'complete') pre = 'Mit diesen Teilen' + (advCount() ? ' und Kriterien' : '') + ' ist keine kreuzungsfreie Strecke möglich. ';
       else if (res.N === res.total) pre = 'Alle ' + res.total + ' Teile lassen sich verbauen. ';
+      else if (res.results.length && res.skipped) pre = 'Mit ' + res.skipped + ' von ' + res.total + ' Teilen wurde in der Zeit keine Strecke gefunden ' +
+        '(ausgeschlossen ist es nicht – ggf. Zeitlimit erhöhen). Gezeigt werden Strecken mit ' + res.N + ' Teilen. ';
       else if (res.results.length) pre = 'Maximal ' + res.N + ' von ' + res.total + ' Teilen lassen sich verbauen. ';
       else pre = 'Bis zum Zeitlimit keine Strecke mit ' + res.N + ' von ' + res.total + ' Teilen gefunden – ggf. Zeitlimit erhöhen. ';
     }
     $('status').textContent = pre + why + ' (' + res.nodes.toLocaleString('de-DE') + ' Schritte, ' + fmt((Date.now() - t0) / 1000, 1) + ' s)';
     var favHits = results.filter(function (r) { return isFav(r.seq); }).length;
     searchCountText = results.length + ' Strecke' + (results.length === 1 ? '' : 'n') + ' gefunden' +
-      (results.length > RENDER_LIMIT ? ' (die ersten ' + RENDER_LIMIT + ' werden angezeigt)' : '') +
       (favHits ? ', davon ' + favHits + ' in deinen Favoriten' : '') + '.';
     $('go').disabled = false; $('stop').disabled = true;
     setView('search');
@@ -1235,13 +1821,19 @@ function createTrackCore() {
   $('go').onclick = function () {
     saveSettings();
     var opt = {
-      S: num('cntS', 0) | 0, L: num('cntL', 0) | 0, R: num('cntR', 0) | 0,
-      exact: $('exact').checked, minPieces: num('minPieces', 3) | 0,
-      maxResults: num('maxResults', 300) | 0, timeLimitMs: num('timeLimit', 15) * 1000,
-      random: $('random').checked, seed: (Math.random() * 1e9) | 0
+      counts: {}, exact: $('exact').checked, minPieces: num('minPieces', 4) | 0,
+      maxPieces: $('exact').checked ? 0 : num('maxPieces', 0) | 0,
+      maxResults: Math.max(10, num('maxResults', 1000) | 0),
+      // leer = automatisch (endet bei „alles berechnet“ bzw. Sättigung, spätestens nach 120 s)
+      autoTime: !(num('timeLimit', 0) > 0), timeLimitMs: (num('timeLimit', 0) > 0 ? num('timeLimit', 0) : AUTO_LIMIT_S) * 1000,
+      seed: (Math.random() * 1e9) | 0,
+      variantCap: Math.max(1, num('dbgVariants', 5) | 0), passCap: Math.max(1, num('dbgPass', 5) | 0)
     };
-    if (opt.S < 1) { $('status').textContent = 'Es wird mindestens eine Gerade benötigt (für den Start).'; return; }
-    if (opt.L < 6 && opt.R < 6) { $('status').textContent = 'Für eine geschlossene Strecke werden mindestens 6 Kurven in eine Richtung benötigt.'; return; }
+    ORDER.forEach(function (t) { opt.counts[t] = Math.max(0, num('cnt_' + t, 0) | 0); });
+    if (opt.counts.b < 1) { $('status').textContent = 'Es wird mindestens eine Gerade benötigt (für den Start).'; return; }
+    if (!core.canTurnFull(opt.counts)) {
+      $('status').textContent = 'Mit diesen Kurven lässt sich keine volle Runde (360° in eine Richtung) fahren – es fehlen Kurven.'; return;
+    }
     // Erweiterte Kriterien
     var room = roomMeters(), ru = roadWidthUnits();
     if (room) {
@@ -1289,7 +1881,8 @@ function createTrackCore() {
     if (!worker) { setTimeout(function () { finish(runSync(opt), t0, room); }, 20); return; }
     worker.onmessage = onMsg;
     worker.onerror = function () { worker = null; finish(runSync(opt), t0, room); };
-    worker.postMessage({ cmd: 'probe', opt: opt });
+    // automatisch: direkt los (kein Warndialog nötig); festes Zeitlimit: erst kurze Vorabprüfung
+    worker.postMessage({ cmd: opt.autoTime ? 'run' : 'probe', opt: opt });
   };
   $('stop').onclick = function () {
     if (worker) { worker.terminate(); worker = null; }
