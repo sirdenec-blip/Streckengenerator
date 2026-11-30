@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Carrera Hybrid Streckengenerator v1.5 Test</title>
+<title>Carrera Hybrid Streckengenerator v1.5</title>
 <style>
   :root {
     --bg: #111317; --panel: #1b1e24; --line: #2c313a; --text: #e8eaee; --muted: #9aa1ad;
@@ -11,6 +11,8 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  /* Sicherung: nie seitlich über den Bildschirm hinaus (sonst zoomt das Handy heraus) */
+  html, body { overflow-x: hidden; overflow-x: clip; }
   header { padding: 18px 24px 8px; }
   h1 { margin: 0; font-size: 22px; letter-spacing: .3px; }
   h1 span { color: var(--red); }
@@ -21,7 +23,8 @@
   .panel h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 12px; }
   .pieces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .piece { background: #15171c; border: 1px solid var(--line); border-radius: 8px; padding: 6px; display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .piece.wide { grid-column: 1 / -1; }
+  .piece.wide { grid-column: 1 / -1; justify-content: center; }
+  .piece.wide .pl { flex: 0 0 auto; }
   .piece svg { width: 34px; height: 34px; flex: none; }
   .piece .pl { flex: 1; min-width: 0; }
   .piece label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 3px; line-height: 1.2; }
@@ -43,10 +46,18 @@
   .info::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: 240px;
                  padding: 8px 10px; border-radius: 6px; background: #0e1014; border: 1px solid var(--line); color: var(--text);
                  font-size: 12px; line-height: 1.4; font-weight: 400; box-shadow: 0 6px 20px rgba(0,0,0,.5);
-                 opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none; }
-  .info:hover::after, .info:focus-visible::after { opacity: 1; visibility: visible; }
+                 display: none; pointer-events: none; }
+  .info:hover::after, .info:focus-visible::after { display: block; }
   .debug { margin-top: 10px; padding: 8px 10px; border: 1px dashed #6b5b2a; border-radius: 8px; }
   .more-btn { display: block; margin: 16px auto 0; }
+  .clear-x { position: relative; width: 28px; height: 28px; padding: 0; border-radius: 6px; background: transparent;
+             border: 1px solid var(--red); color: var(--red); font-size: 14px; line-height: 1; }
+  .clear-x:hover { background: rgba(227,38,63,.15); }
+  .clear-x[hidden] { display: none; }
+  .clear-x::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; white-space: nowrap;
+                    padding: 6px 10px; border-radius: 6px; background: #0e1014; border: 1px solid var(--line); color: var(--text);
+                    font-size: 12px; font-weight: 400; box-shadow: 0 6px 20px rgba(0,0,0,.5); display: none; pointer-events: none; }
+  .clear-x:hover::after, .clear-x:focus-visible::after { display: block; }
   details.more { margin-top: 8px; border-top: 0; padding-top: 0; }
   details.more > summary { padding: 4px 0; }
   details.more .pieces { margin-top: 6px; }
@@ -98,12 +109,12 @@
   .tabs .badge { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 6px; border-radius: 10px; background: var(--red); color: #fff; font-size: 12px; }
   .ver { font-size: 13px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; position: relative; cursor: default; }
   .ver::after {
-    content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 8px); z-index: 30; white-space: nowrap;
+    content: attr(data-tip); position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; white-space: nowrap;
     padding: 6px 10px; border-radius: 6px; background: #0e1014; border: 1px solid var(--line); color: var(--text);
     font-size: 12px; font-weight: 400; letter-spacing: 0; box-shadow: 0 6px 20px rgba(0,0,0,.5);
-    opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none;
+    display: none; pointer-events: none;
   }
-  .ver:hover::after, .ver:focus-visible::after { opacity: 1; visibility: visible; }
+  .ver:hover::after, .ver:focus-visible::after { display: block; }
   .card .meta { font-size: 12px; color: var(--muted); padding: 4px 4px 0; }
   .card .meta b { color: var(--text); }
   .empty { color: var(--muted); padding: 40px 0; text-align: center; }
@@ -112,6 +123,12 @@
   .modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; max-width: 1100px; width: 100%; max-height: 94vh; overflow: auto; display: grid; grid-template-columns: 1fr 300px; gap: 16px; padding: 16px; }
   @media (max-width: 860px) { .modal .box { grid-template-columns: 1fr; } }
   #mSvg svg { width: 100%; height: min(78vh, 700px); }
+  /* Handy: Detailansicht so, dass Strecke und Kennzahlen ohne Herauszoomen auf den Bildschirm passen */
+  @media (max-width: 860px) {
+    .modal { padding: 8px; }
+    .modal .box { padding: 12px; gap: 8px; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+    #mSvg svg { height: min(50vh, 440px); height: min(50dvh, 440px); }
+  }
   .confirm .box { display: block; max-width: 380px; }
   .confirm p { margin: 0 0 16px; }
   .confirm .btns { justify-content: flex-end; margin-top: 0; }
@@ -130,9 +147,9 @@
     content: attr(data-tip); position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: 230px;
     padding: 8px 10px; border-radius: 6px; background: #0e1014; border: 1px solid var(--line); color: var(--text);
     font-size: 12px; line-height: 1.4; font-weight: 400; white-space: normal; box-shadow: 0 6px 20px rgba(0,0,0,.5);
-    opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none;
+    display: none; pointer-events: none;
   }
-  .seg label[data-tip]:hover::after, .seg input:focus-visible + label[data-tip]::after { opacity: 1; visibility: visible; }
+  .seg label[data-tip]:hover::after, .seg input:focus-visible + label[data-tip]::after { display: block; }
   .seg input { position: absolute; opacity: 0; pointer-events: none; }
   .seg label { padding: 5px 10px; font-size: 13px; cursor: pointer; color: var(--muted); border-left: 1px solid var(--line); }
   .seg label:first-of-type { border-left: 0; }
@@ -140,7 +157,7 @@
   .seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
   [data-char].hidden { display: none; }
   #charHint:empty { display: none; }
-  .toast { position: fixed; left: 16px; bottom: 16px; z-index: 20; width: min(360px, calc(100vw - 32px)); background: var(--panel);
+  .toast { position: fixed; left: 16px; bottom: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 20; width: min(360px, calc(100vw - 32px)); background: var(--panel);
            border: 1px solid var(--accent); border-radius: 10px; padding: 14px 16px; box-shadow: 0 8px 30px rgba(0,0,0,.5); display: none; }
   .toast.open { display: block; }
   .toast h4 { margin: 0 0 6px; font-size: 15px; }
@@ -165,7 +182,7 @@
 </head>
 <body>
 <header>
-  <h1>Carrera <span>Hybrid</span> · Streckengenerator <span class="ver" tabindex="0" data-tip="created by Scarballs &amp; Claude AI">v1.5 Test</span></h1>
+  <h1>Carrera <span>Hybrid</span> · Streckengenerator <span class="ver" tabindex="0" data-tip="created by Scarballs &amp; Claude AI">v1.5</span></h1>
   <p>Findet geschlossene, kreuzungsfreie Strecken aus deinen vorhandenen Teilen.</p>
 </header>
 <main>
@@ -222,6 +239,7 @@
           <h3 class="sub">Debugging</h3>
           <div class="row"><label for="dbgVariants">Varianten je Kurvenbild</label><input id="dbgVariants" type="number" min="1" value="5"></div>
           <div class="row"><label for="dbgPass">Neue Strecken je Durchlauf</label><input id="dbgPass" type="number" min="1" value="5"></div>
+          <div class="row"><label for="dbgCoverage">Stopp-Schwelle (%)</label><input id="dbgCoverage" type="number" min="50" max="99.9" step="0.5" value="95"></div>
           <p class="hint">Versteckte Einstellungen zum Ausprobieren. Ein-/Ausblenden: 5× auf die Versionsnummer klicken.</p>
         </div>
         <button class="secondary small" id="advReset" type="button">Kriterien zurücksetzen</button>
@@ -263,6 +281,7 @@
           </optgroup>
         </select>
       </label>
+      <button id="clearRes" class="clear-x" type="button" aria-label="Suchergebnisse löschen" data-tip="Suchergebnisse löschen" hidden>✕</button>
     </div>
     <div id="results" class="grid"></div>
     <button id="moreBtn" class="secondary more-btn" type="button" hidden></button>
@@ -700,17 +719,35 @@ function createTrackCore() {
   /* Sammelbox: alle gefundenen Strecken (Normalform) mit Gruppe (Teilezahl), Kurvenbild und Herkunft
      (src 'smp' = gestreute Stichprobe, 'ex' = vollständige Suche; die ist einseitig, solange sie nicht fertig ist) */
   var BAG_LIMIT = 200000, EX_LIMIT = 50000;
-  function makeBag() {
+  function makeBag(scoreF) {
     var map = new Map(), hits = 0, sigs = new Set();
+    // Stichproben-Statistik je Teilezahl für die Stopp-Regeln:
+    //  n = Stichproben-Treffer (auch wiedergefundene), counts = Treffer je Kurvenbild,
+    //  f1 = Kurvenbilder mit genau einem Treffer  → Abdeckung nach Good-Turing = 1 − f1/n
+    var gst = new Map(), scores = [], fresh = [];
+    function smpStat(e) {
+      var st = gst.get(e.g);
+      if (!st) { st = { n: 0, f1: 0, sigs: 0, counts: new Map() }; gst.set(e.g, st); }
+      var c = st.counts.get(e.sig) || 0;
+      st.counts.set(e.sig, c + 1); st.n++;
+      if (c === 0) { st.sigs++; st.f1++; } else if (c === 1) st.f1--;
+    }
     return {
       add: function (s, group, src) {
         hits++;
         var e = map.get(s);
-        if (e) { if (src === 'smp') e.src = 'smp'; return false; }
+        if (e) {                                     // schon bekannt: zählt trotzdem als Stichproben-Treffer
+          if (src === 'smp') { e.src = 'smp'; smpStat(e); }
+          return false;
+        }
         if (map.size >= BAG_LIMIT) return false;
-        var sig = curveSig(s);
-        map.set(s, { s: s, g: group || s.length, sig: sig, src: src || 'ex' });
-        sigs.add(sig);
+        e = { s: s, g: group || s.length, sig: curveSig(s), src: src || 'ex' };
+        map.set(s, e);
+        sigs.add(e.sig);
+        if (e.src === 'smp') {
+          smpStat(e);
+          if (scoreF) { e.v = scoreF(s); scores.push(e.v); fresh.push(e.v); }
+        }
         return true;
       },
       full: function () { return map.size >= BAG_LIMIT; },
@@ -718,6 +755,16 @@ function createTrackCore() {
       // Teilezahl vollständig berechnet → deren Funde sind nicht einseitig, zählen wie Stichproben
       markGroup: function (g) { map.forEach(function (e) { if (e.g === g) e.src = 'smp'; }); },
       stats: function () { return { hits: hits, uniq: map.size, sigs: sigs.size }; },
+      groupStat: function (g) { return gst.get(g) || null; },
+      // Wertungen der seit dem letzten Aufruf neu gefundenen Stichproben-Strecken
+      takeFresh: function () { var f = fresh; fresh = []; return f; },
+      // Wertung der k-besten Stichproben-Strecke (Schwelle, um in die Bestenliste zu kommen)
+      topThreshold: function (k) {
+        if (scores.length < k) return -Infinity;
+        var a = scores.slice().sort(function (x, y) { return y - x; });
+        scores = a.slice(0, Math.max(k * 4, 4000));   // Liste klein halten
+        return a[k - 1];
+      },
       entries: function () { return Array.from(map.values()); }
     };
   }
@@ -794,7 +841,11 @@ function createTrackCore() {
     return { max: opt.maxResults || 1000, prefer: prefer,
              scoreF: prefer === 'fast' ? scoreFast : prefer === 'tech' ? scoreTech : null,
              variantCap: Math.max(1, opt.variantCap || 5), passCap: Math.max(1, opt.passCap || 5),
-             timeMs: opt.timeLimitMs || 15000,
+             timeMs: opt.timeLimitMs || 15000, exOnly: !!opt.exOnly,
+             // Stopp-Schwelle: Abdeckung (Egal) bzw. Anteil, ab dem die Bestenliste als stabil gilt (Schnell/Technisch)
+             coverage: Math.min(0.999, Math.max(0.5, (opt.coverage || 95) / 100)),
+             // Anzahl Stichproben-Rechner: jeder muss nur seinen Anteil an verschiedenen Formen beitragen
+             share: Math.max(1, opt.share || 1),
              rnd: mulberry32(opt.seed || (Date.now() & 0xffffffff)) };
   }
 
@@ -861,10 +912,12 @@ function createTrackCore() {
   function makeExhaust(spOpt, bag, group, timeMs) {
     // Vorab-Schätzung des Suchraums: viel größer als im Zeitlimit machbar (≈ 1 Mio. Schritte/s, Faktor 20 Reserve)
     // → vollständige Suche gar nicht erst versuchen, die Zeit geht ganz an die Stichproben
-    if (timeMs && estimate(spOpt, 40).nodes > 20 * 1000 * timeMs) {
-      return { step: function () { return 'full'; }, done: function () { return false; } };
+    // (spOpt.noExhaust: zusätzlicher Rechner bei paralleler Suche – macht nur Stichproben)
+    var est = spOpt.noExhaust ? Infinity : estimate(spOpt, 40).nodes;
+    if (spOpt.noExhaust || (timeMs && est > 20 * 1000 * timeMs)) {
+      return { step: function () { return 'full'; }, done: function () { return false; }, remainingMs: function () { return Infinity; } };
     }
-    var sp = makeSpace(spOpt), frames = [], done = false, n = 0, found = 0;
+    var sp = makeSpace(spOpt), frames = [], done = false, n = 0, found = 0, spent = 0;
     function take(ex) {
       for (var c = 0; c < ex.closes.length; c++) if (bag.add(ex.closes[c], group, 'ex')) found++;
       frames.push({ m: ex.moves, i: 0 });
@@ -872,20 +925,29 @@ function createTrackCore() {
     take(sp.expand(ORDER));
     return {
       step: function (deadline, tick) {
-        while (frames.length) {
-          if ((++n & 1023) === 0) { if (tick) tick(1024); if (Date.now() > deadline) return 'time'; }
-          // zu viele Strecken, um in vertretbarer Zeit alles zu berechnen → aufgeben
-          if (bag.full() || found > EX_LIMIT) return 'full';
-          var f = frames[frames.length - 1];
-          if (f.i >= f.m.length) { frames.pop(); if (frames.length) sp.undo(); continue; }
-          sp.apply(f.m[f.i++]);
-          take(sp.expand(ORDER));
-        }
-        done = true;
-        bag.markGroup(group);
-        return 'complete';
+        var t0 = Date.now();
+        try {
+          while (frames.length) {
+            if ((++n & 1023) === 0) { if (tick) tick(1024); if (Date.now() > deadline) return 'time'; }
+            // zu viele Strecken, um in vertretbarer Zeit alles zu berechnen → aufgeben
+            if (bag.full() || found > EX_LIMIT) return 'full';
+            var f = frames[frames.length - 1];
+            if (f.i >= f.m.length) { frames.pop(); if (frames.length) sp.undo(); continue; }
+            sp.apply(f.m[f.i++]);
+            take(sp.expand(ORDER));
+          }
+          done = true;
+          bag.markGroup(group);
+          return 'complete';
+        } finally { spent += Date.now() - t0; }
       },
-      done: function () { return done; }
+      done: function () { return done; },
+      // voraussichtliche Restdauer laut Vorab-Schätzung und bisherigem Tempo (grob, für die Gnadenfrist)
+      remainingMs: function () {
+        if (done) return 0;
+        if (n < 5000 || !spent) return Infinity;
+        return Math.max(0, est - n) / (n / spent);
+      }
     };
   }
 
@@ -893,7 +955,9 @@ function createTrackCore() {
      Ergebnis: 'complete' (alles berechnet) | 'saturated' | 'time' | 'giveup' */
   function schedule(exList, sampleOpt, bag, cfg, ctl) {
     var exI = 0, exDead = false, skipped = false;
-    var win = bag.stats(), winStart = Date.now(), stall = Math.max(3000, cfg.timeMs * 0.1);
+    var lastCheck = Date.now(), passes = new Map();
+    var winStart = Date.now(), winFresh = [], thrStart = -Infinity;
+    var groups = ctl.groups || [];
     while (exI < exList.length && exList[exI].done()) exI++;
     if (exI >= exList.length) return 'complete';
     // nächste vollständige Suche; eine zu große wird übersprungen (dann ist am Ende nicht alles bekannt)
@@ -910,31 +974,73 @@ function createTrackCore() {
         advance(exList[exI].step(Math.min(ctl.deadline, now + 150), ctl.tick));
         if (exDead && !skipped) return 'complete';
       }
-      // 2) gestreute Stichprobe
-      var so = sampleOpt();
-      if (so) runDfs(so, bag, { deadline: Math.min(ctl.deadline, Date.now() + 250), rnd: cfg.rnd, prefer: cfg.prefer,
-                                partial: true, passCap: cfg.passCap, giveUpAt: ctl.giveUpAt, group: so.targetN, tick: ctl.tick });
-      // 3) Sättigung (nur „Egal“): viele Treffer, aber seit einer Weile kein neues Kurvenbild mehr.
-      //    Läuft die vollständige Suche noch, bekommt sie eine Gnadenfrist (doppelte Fensterzeit) allein –
-      //    wird sie fertig, sind alle Strecken bekannt.
-      if (!cfg.scoreF && Date.now() - winStart > stall) {
-        var s2 = bag.stats();
-        if (s2.hits - win.hits >= 200 && s2.sigs === win.sigs) {
-          if (exDead) return 'saturated';
-          var grace = Math.min(ctl.deadline, Date.now() + stall * 2);
+      // 2) gestreute Stichprobe (bei paralleler Suche übernehmen das die anderen Rechner, solange
+      //    Rechner 0 noch vollständig sucht)
+      var so = cfg.exOnly && !exDead ? null : sampleOpt();
+      if (so) {
+        passes.set(so.targetN, (passes.get(so.targetN) || 0) + 1);
+        runDfs(so, bag, { deadline: Math.min(ctl.deadline, Date.now() + 250), rnd: cfg.rnd, prefer: cfg.prefer,
+                          partial: true, passCap: cfg.passCap, giveUpAt: ctl.giveUpAt, group: so.targetN, tick: ctl.tick });
+      }
+      // 3) Lohnt weiteres Suchen noch? (Prüfung einmal pro Sekunde)
+      if (Date.now() - lastCheck >= 1000) {
+        lastCheck = Date.now();
+        var stop = cfg.scoreF ? stableCheck() : enoughCheck();
+        if (stop) {
+          // Läuft die vollständige Suche noch, bekommt sie eine Gnadenfrist allein – wird sie fertig,
+          // sind alle Strecken bekannt (dann zeigt der Pool bei Bedarf auch mehr Varianten je Form).
+          if (exDead) return stop;
+          // Frist: mind. 3 s; ist laut Schätzung absehbar, dass die vollständige Suche bald fertig ist,
+          // so lange wie nötig (×1,5 Reserve), höchstens 30 s
+          var need = 0;
+          for (var q = exI; q < exList.length; q++) need += exList[q].remainingMs();
+          // (Schätzungen solcher Suchbäume fallen meist zu niedrig aus → Reserve ×3)
+          var graceMs = Math.max(3000, cfg.timeMs * 0.05, need * 3 <= 30000 ? need * 3 : 0);
+          var grace = Math.min(ctl.deadline, Date.now() + graceMs);
           while (!exDead) {
             var rg = exList[exI].step(grace, ctl.tick);
             if (rg === 'time') break;
             advance(rg);
           }
-          return exDead && !skipped ? 'complete' : 'saturated';
+          return exDead && !skipped ? 'complete' : stop;
         }
-        win = s2; winStart = Date.now();
       }
+    }
+
+    /* „Egal“: genug, wenn für jede Teilezahl gilt
+       – vollständig berechnet, oder
+       – so viele verschiedene Kurvenbilder gefunden, wie der Pool für diese Teilezahl Plätze hat, oder
+       – Abdeckung nach Good-Turing ≥ cfg.coverage (nächster Treffer wäre mit ≥ 95 % eine schon bekannte Form), oder
+       – trotz vieler Durchläufe keine einzige Strecke (diese Teilezahl ist praktisch leer) */
+    function enoughCheck() {
+      if (!groups.length) return null;
+      for (var i = 0; i < groups.length; i++) {
+        var gr = groups[i];
+        if (gr.k !== undefined && exList[gr.k] && exList[gr.k].done()) continue;
+        var st = bag.groupStat(gr.g);
+        if (!st) { if ((passes.get(gr.g) || 0) >= 30) continue; return null; }
+        if (st.sigs >= gr.quota) continue;
+        if (st.n >= 50 && 1 - st.f1 / st.n >= cfg.coverage) continue;
+        return null;
+      }
+      return 'saturated';
+    }
+    /* „Schnell/Technisch“: stabil, wenn in einem Zeitfenster (≥ 2 s, ≥ 200 neue Strecken) weniger als 5 %
+       der neuen Strecken besser sind als die bisher schwächste der besten 100 (erste Ergebnisseite) */
+    function stableCheck() {
+      winFresh = winFresh.concat(bag.takeFresh());
+      if (Date.now() - winStart < 2000 || winFresh.length < 200) return null;
+      var better = 0;
+      for (var i = 0; i < winFresh.length; i++) if (winFresh[i] > thrStart) better++;
+      var stable = thrStart > -Infinity && better < winFresh.length * (1 - cfg.coverage);
+      // gemessen an der ersten Ergebnisseite (beste 100): ändert sich die kaum noch, bringt weiteres Suchen
+      // für die Anzeige praktisch nichts (dahinter wird nur noch um die hinteren Plätze getauscht)
+      thrStart = bag.topThreshold(Math.min(cfg.max, 100)); winFresh = []; winStart = Date.now();
+      return stable ? 'stable' : null;
     }
   }
 
-  function outReason(r) { return r === 'complete' ? 'complete' : r === 'saturated' ? 'saturated' : 'time'; }
+  function outReason(r) { return r === 'complete' || r === 'saturated' || r === 'stable' ? r : 'time'; }
 
   /* Fortschritt: Zähler jede Sekunde, eine Zwischenauswahl (für „Jetzt beenden“) alle 4 s */
   function ticker(onProgress, snap, extra) {
@@ -947,7 +1053,7 @@ function createTrackCore() {
         last = now;
         var s = snap();
         if (now - lastSnap > 4000) { lastSnap = now; snapRes = s.select(); }
-        var p = { nodes: nodes, found: s.found, results: snapRes };
+        var p = { nodes: nodes, found: s.found, results: snapRes, exRem: s.exRem ? s.exRem() : undefined };
         for (var k in extra) p[k] = extra[k];
         onProgress(p);
       },
@@ -987,11 +1093,13 @@ function createTrackCore() {
 
   /* Eine feste Teilezahl */
   function solveOne(o, cfg, deadline, giveUpAt, onProgress, extra) {
-    var bag = makeBag(), ex = makeExhaust(o, bag, o.targetN, cfg.timeMs), r = 'time';
+    var bag = makeBag(cfg.scoreF), ex = makeExhaust(o, bag, o.targetN, cfg.timeMs), r = 'time';
     var tk = ticker(onProgress, function () {
-      return { found: bag.total(), select: function () { return selectDiverse(bag.entries(), cfg.max, cfg, false, false); } };
+      return { found: bag.total(), exRem: function () { return ex.remainingMs(); },
+               select: function () { return selectDiverse(bag.entries(), cfg.max, cfg, false, false); } };
     }, extra);
-    r = schedule([ex], function () { return o; }, bag, cfg, { deadline: deadline, giveUpAt: giveUpAt, tick: tk.tick });
+    r = schedule([ex], function () { return o; }, bag, cfg, { deadline: deadline, giveUpAt: giveUpAt, tick: tk.tick,
+                                                             groups: [{ g: o.targetN, quota: Math.ceil(cfg.max / cfg.share), k: 0 }] });
     return { r: r, bag: bag, nodes: tk.nodes(),
              results: selectDiverse(bag.entries(), cfg.max, cfg, r === 'complete', false) };
   }
@@ -1017,7 +1125,7 @@ function createTrackCore() {
                        onProgress, { N: N, total: total });
       nodes += x.nodes;
       if (x.results.length) return { results: x.results, nodes: nodes, reason: outReason(x.r), N: N, total: total,
-                                     found: x.bag.total(), skipped: skipped };
+                                     found: x.bag.total(), skipped: skipped, all: opt.returnAll ? dumpBag(x.bag) : undefined };
       if (x.r === 'giveup' || x.r === 'time') { if (!skipped) skipped = N; if (x.r === 'time') break; }
     }
     return { results: [], nodes: nodes, reason: skipped ? 'time' : 'complete', N: skipped, total: total, found: 0, skipped: skipped };
@@ -1064,10 +1172,11 @@ function createTrackCore() {
     var cfg = searchConfig(opt), inv = countsArr(opt.counts);
     var lv = levels(opt).filter(function (N) { return !opt.maxPieces || N <= opt.maxPieces; }).reverse();
     if (!lv.length) return { results: [], nodes: 0, reason: 'complete', found: 0 };
-    var bag = makeBag();
+    var bag = makeBag(cfg.scoreF);
     var exList = lv.map(function (N) { var o = {}; for (var p in opt) o[p] = opt[p]; o.targetN = N; return makeExhaust(o, bag, N, cfg.timeMs); });
     var tk = ticker(onProgress, function () {
-      return { found: bag.total(), select: function () { return selectDiverse(bag.entries(), cfg.max, cfg, false, true); } };
+      return { found: bag.total(), exRem: function () { return exList.reduce(function (a, x) { return a + x.remainingMs(); }, 0); },
+               select: function () { return selectDiverse(bag.entries(), cfg.max, cfg, false, true); } };
     }, {});
     var r = schedule(exList, function () {
       var open = lv.filter(function (N, k) { return !exList[k].done(); });
@@ -1081,9 +1190,43 @@ function createTrackCore() {
         ORDER.forEach(function (t, k) { o2.counts[t] = Math.min(inv[k], u[k] + (inv[k] ? 1 : 0)); });
       }
       return o2;
-    }, bag, cfg, { deadline: Date.now() + cfg.timeMs, tick: tk.tick });
+    }, bag, cfg, { deadline: Date.now() + cfg.timeMs, tick: tk.tick,
+                   groups: lv.map(function (N, k) { return { g: N, quota: Math.ceil(cfg.max / lv.length / cfg.share), k: k }; }) });
     return { results: selectDiverse(bag.entries(), cfg.max, cfg, r === 'complete', true), nodes: tk.nodes(),
-             reason: outReason(r), found: bag.total() };
+             reason: outReason(r), found: bag.total(), all: opt.returnAll ? dumpBag(bag) : undefined };
+  }
+
+  /* ---------- Parallele Suche (mehrere Rechenkerne) ----------
+     Jeder Rechner liefert mit returnAll alle Funde als [Strecke, Teilezahl, Herkunft]. Rechner 0 macht die
+     vollständige Suche, alle weiteren nur Stichproben (noExhaust). mergeResults führt alles zusammen und
+     bildet daraus die vielfältige Auswahl. */
+  function dumpBag(bag) { return bag.entries().map(function (e) { return [e.s, e.g, e.src]; }); }
+  function mergeResults(list, opt) {
+    var cfg = searchConfig(opt), exact = !!opt.exact, bestN = 0, nodes = 0;
+    list.forEach(function (r) { nodes += r.nodes || 0; if (exact && r.results.length && r.N > bestN) bestN = r.N; });
+    if (exact && !bestN) {                              // niemand hat etwas gefunden: Aussage von Rechner 0
+      var w0 = list[0] || {};
+      return { results: [], nodes: nodes, reason: w0.reason, N: w0.N, total: w0.total, found: 0, skipped: w0.skipped };
+    }
+    var map = new Map(), complete = false, reasons = [], ref = null;
+    list.forEach(function (r) {
+      if (exact && (!r.results.length || r.N !== bestN)) return;
+      if (!ref) ref = r;
+      if (r.reason === 'complete') complete = true;   // nur Rechner 0 kann „vollständig“ melden
+      reasons.push(r.reason);
+      (r.all || r.results.map(function (s) { return [s, s.length, 'smp']; })).forEach(function (a) {
+        var e = map.get(a[0]);
+        if (e) { if (a[2] === 'smp') e.src = 'smp'; }
+        else map.set(a[0], { s: a[0], g: a[1], sig: curveSig(a[0]), src: a[2] });
+      });
+    });
+    var base = ref || list[0] || {};
+    var entries = Array.from(map.values());
+    var reason = complete ? 'complete' : reasons.length && reasons.every(function (x) { return x === 'saturated'; }) ? 'saturated'
+               : reasons.length && reasons.every(function (x) { return x === 'stable'; }) ? 'stable'
+               : (base.reason === 'stopped' ? 'stopped' : 'time');
+    return { results: selectDiverse(entries, cfg.max, cfg, complete, !exact), nodes: nodes, reason: reason,
+             N: exact ? (bestN || base.N) : undefined, total: base.total, found: entries.length, skipped: base.skipped };
   }
 
   /* Geschätzte Suchdauer in Sekunden (für die Zeitlimit-Warnung) */
@@ -1128,7 +1271,7 @@ function createTrackCore() {
   }
 
   return {
-    solve: solve, solveMax: solveMax, solveRange: solveRange, curveSig: curveSig, estimateSeconds: estimateSeconds, estimate: estimate, canTurnFull: canTurnFull, validate: validate,
+    solve: solve, solveMax: solveMax, solveRange: solveRange, mergeResults: mergeResults, curveSig: curveSig, estimateSeconds: estimateSeconds, estimate: estimate, canTurnFull: canTurnFull, validate: validate,
     geometry: geometry, minRotation: minRotation, shapeFeatures: shapeFeatures, extents: extents,
     scoreFast: scoreFast, scoreTech: scoreTech, TYPES: TYPES, ORDER: ORDER, hv: hv
   };
@@ -1153,7 +1296,6 @@ function createTrackCore() {
   var ROAD_M = 0.2566;    // Breite der Fahrbahn inkl. Bordsteine
   var AUTO_LIMIT_S = 120; // Zeitlimit „automatisch“: höchstens so viele Sekunden
   var results = [];
-  var worker = null;
 
   /* ---------- Teile-Eingabe ---------- */
   function pieceHtml(t) {
@@ -1402,7 +1544,7 @@ function createTrackCore() {
   });
 
   /* ---------- Versteckter Debug-Schalter (5× auf die Versionsnummer klicken oder ?debug in der Adresse) ---------- */
-  var DEBUG_FIELDS = ['dbgVariants', 'dbgPass'];
+  var DEBUG_FIELDS = ['dbgVariants', 'dbgPass', 'dbgCoverage'];
   try {
     var dbg = JSON.parse(localStorage.getItem('chsg-debug') || '{}');
     DEBUG_FIELDS.forEach(function (f) { if (dbg[f] !== undefined) $(f).value = dbg[f]; });
@@ -1524,6 +1666,7 @@ function createTrackCore() {
   function render() {
     shown = view === 'favs' ? favResults() : results;
     sortResults(shown);
+    $('clearRes').hidden = view !== 'search' || !results.length;
     $('count').textContent = view === 'favs'
       ? shown.length + ' Favorit' + (shown.length === 1 ? '' : 'en') + ' gespeichert.'
       : searchCountText;
@@ -1642,7 +1785,7 @@ function createTrackCore() {
     function run(o) {
       var f = o.exact ? core.solveMax : core.solveRange;
       return f(o, function (p) {
-        postMessage({ type: 'progress', nodes: p.nodes, found: p.found, N: p.N, total: p.total, results: p.results });
+        postMessage({ type: 'progress', nodes: p.nodes, found: p.found, N: p.N, total: p.total, results: p.results, exRem: p.exRem });
       });
     }
     onmessage = function (e) {
@@ -1674,6 +1817,10 @@ function createTrackCore() {
     return new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
   }
   function runSync(opt) { return opt.exact ? core.solveMax(opt) : core.solveRange(opt); }
+  /* Rechner (Worker) für die parallele Suche: einen Kern für die Bedienung frei lassen, höchstens 8 */
+  var workers = [];
+  function killAll() { workers.forEach(function (w) { try { w.terminate(); } catch (e) {} }); workers = []; }
+  function workerCount() { var hc = navigator.hardwareConcurrency || 2; return Math.max(1, Math.min(8, hc - 1)); }
 
   /* ---------- Fahrcharakter ---------- */
   var CHAR_HINT = {
@@ -1772,9 +1919,11 @@ function createTrackCore() {
     $('toast').classList.remove('open');
   }
   $('toastHide').onclick = function () { toastDismissed = true; $('toast').classList.remove('open'); };
+  var earlyStop = null;   // wird von der parallelen Suche gesetzt
   $('toastStop').onclick = function () {
+    if (earlyStop) { earlyStop(); return; }
     if (!lastSnap) return;
-    if (worker) { worker.terminate(); worker = null; }
+    killAll();
     var d = $('toastStop').dataset;
     finish({ results: lastSnap.results, nodes: lastSnap.nodes, reason: 'stopped', N: lastSnap.N, total: lastSnap.total, found: lastSnap.found },
            +d.t0, d.room ? JSON.parse(d.room) : null);
@@ -1794,7 +1943,8 @@ function createTrackCore() {
     var why = { complete: 'Alle Möglichkeiten berechnet.', time: 'Zeitlimit erreicht – es gibt evtl. noch weitere.',
                 limit: 'Ergebnis-Pool voll – es gibt evtl. noch weitere.',
                 stopped: 'Suche vorzeitig beendet – das sind die bisherigen Ergebnisse.',
-                saturated: 'Es kamen keine neuen Streckenformen mehr hinzu – Suche beendet.' }[res.reason];
+                saturated: 'Genug verschiedene Streckenformen gefunden – weiteres Suchen brächte kaum Neues.',
+                stable: 'Bestenliste stabil – weiteres Suchen brächte kaum Verbesserungen.' }[res.reason];
     if (res.found > results.length) {
       why += ' Aus ' + res.found.toLocaleString('de-DE') + ' gefundenen Strecken wurden die ' + results.length.toLocaleString('de-DE') + ' ' +
              (lastPrefer === 'fast' ? 'schnellsten' : lastPrefer === 'tech' ? 'technischsten' : 'vielfältigsten') + ' ausgewählt.';
@@ -1813,8 +1963,33 @@ function createTrackCore() {
     searchCountText = results.length + ' Strecke' + (results.length === 1 ? '' : 'n') + ' gefunden' +
       (favHits ? ', davon ' + favHits + ' in deinen Favoriten' : '') + '.';
     $('go').disabled = false; $('stop').disabled = true;
+    // letzte Suche merken, damit sie nach dem Neuladen wieder angezeigt wird
+    try {
+      localStorage.setItem('chsg-last', JSON.stringify({ seqs: valid, room: room || null, prefer: lastPrefer || null,
+                                                        status: $('status').textContent }));
+    } catch (e) {}
     setView('search');
   }
+
+  /* ---------- Letzte Suche nach dem Neuladen wiederherstellen / löschen ---------- */
+  try {
+    var last = JSON.parse(localStorage.getItem('chsg-last') || 'null');
+    if (last && last.seqs && last.seqs.length) {
+      lastPrefer = last.prefer || undefined;
+      results = last.seqs.filter(function (s) { return /^[bcdefhikl]+$/.test(s); })
+                         .map(function (s) { return stats(startOnStraight(s), last.room || null); });
+      searchCountText = results.length + ' Strecke' + (results.length === 1 ? '' : 'n') + ' aus der letzten Suche.';
+      $('status').textContent = last.status || '';
+      setView('search');
+    }
+  } catch (e) {}
+  $('clearRes').onclick = function () {
+    results = [];
+    try { localStorage.removeItem('chsg-last'); } catch (e) {}
+    searchCountText = 'Noch keine Suche gestartet.';
+    $('status').textContent = '';
+    setView('search');
+  };
 
   function advCount() { return ADV.filter(function (id) { return advVal(id) !== null; }).length; }
 
@@ -1827,7 +2002,8 @@ function createTrackCore() {
       // leer = automatisch (endet bei „alles berechnet“ bzw. Sättigung, spätestens nach 120 s)
       autoTime: !(num('timeLimit', 0) > 0), timeLimitMs: (num('timeLimit', 0) > 0 ? num('timeLimit', 0) : AUTO_LIMIT_S) * 1000,
       seed: (Math.random() * 1e9) | 0,
-      variantCap: Math.max(1, num('dbgVariants', 5) | 0), passCap: Math.max(1, num('dbgPass', 5) | 0)
+      variantCap: Math.max(1, num('dbgVariants', 5) | 0), passCap: Math.max(1, num('dbgPass', 5) | 0),
+      coverage: num('dbgCoverage', 95)
     };
     ORDER.forEach(function (t) { opt.counts[t] = Math.max(0, num('cnt_' + t, 0) | 0); });
     if (opt.counts.b < 1) { $('status').textContent = 'Es wird mindestens eine Gerade benötigt (für den Start).'; return; }
@@ -1857,35 +2033,117 @@ function createTrackCore() {
     var t0 = Date.now();
     lastSnap = null;
     startToastTimer(function () { return t0; }, opt.timeLimitMs, room);
-    function onMsg(e) {
+
+    /* Parallele Suche: Rechner 0 = vollständige Suche + Stichproben, alle weiteren nur Stichproben.
+       Ende, sobald alle fertig sind – oder sofort, wenn Rechner 0 alles berechnet hat. */
+    function startParallel() {
+      killAll();
+      t0 = Date.now();
+      var K = workerCount(), states = [], ended = false, graceTimer = null;
+      function refresh() {
+        var nodes = 0, found = 0, N = 0, total, seen = new Set(), res = [];
+        states.forEach(function (s) {
+          var d = s.res || s.snap; if (!d) return;
+          nodes += d.nodes || 0; found += d.found || 0;
+          if (d.N && (!N || states.indexOf(s) === 0)) N = d.N;
+          if (d.total !== undefined) total = d.total;
+          (d.results || []).forEach(function (x) { if (!seen.has(x)) { seen.add(x); res.push(x); } });
+        });
+        lastSnap = { nodes: nodes, found: found, N: N, total: total, results: res.slice(0, opt.maxResults) };
+        $('status').textContent = 'Suche läuft (' + K + ' Rechenkern' + (K > 1 ? 'e' : '') + ') … ' +
+          (N ? 'Strecken mit ' + N + ' Teilen: ' : '') + found.toLocaleString('de-DE') + ' gefunden, ' +
+          nodes.toLocaleString('de-DE') + ' Schritte';
+      }
+      function done() {
+        if (ended) return; ended = true;
+        if (graceTimer) { clearTimeout(graceTimer); graceTimer = null; }
+        var list = states.filter(function (s) { return s.res; }).map(function (s) { return s.res; });
+        killAll(); earlyStop = null;
+        finish(core.mergeResults(list, opt), t0, room);
+      }
+      // „Jetzt beenden“: Zwischenstände aller Rechner genauso zusammenführen und auswählen wie am Ende
+      // (reihum über alle Teilezahlen), nicht einfach aneinanderhängen
+      // Mit den Ergebnissen bzw. letzten Zwischenständen aller Rechner zusammenführen (reason: Anzeigegrund)
+      function mergeNow(reason) {
+        if (ended) return; ended = true;
+        if (graceTimer) { clearTimeout(graceTimer); graceTimer = null; }
+        var list = [], found = 0;
+        states.forEach(function (s) {
+          var d = s.res || s.snap; if (!d) return;
+          found += d.found || 0;
+          list.push(s.res || { results: d.results || [], nodes: d.nodes || 0, reason: reason, N: d.N, total: d.total, skipped: 0 });
+        });
+        killAll(); earlyStop = null;
+        var m = core.mergeResults(list, opt);
+        m.reason = reason; m.found = Math.max(m.found, found);
+        finish(m, t0, room);
+      }
+      earlyStop = function () { mergeNow('stopped'); };
+      $('status').textContent = 'Suche läuft (' + K + ' Rechenkern' + (K > 1 ? 'e' : '') + ') …';
+      for (var k = 0; k < K; k++) (function (k) {
+        var w = null;
+        try { w = makeWorker(); } catch (e) { w = null; }
+        states.push({ snap: null, res: null });
+        if (!w) { states[k].res = { results: [], nodes: 0, reason: 'time', all: [] }; return; }
+        w.onmessage = function (e) {
+          var d = e.data;
+          if (d.type === 'progress') { states[k].snap = d; refresh(); }
+          else if (d.type === 'done') {
+            states[k].res = d; refresh();
+            if (k === 0 && d.reason === 'complete') done();          // alles berechnet → übrige Rechner beenden
+            else if (states.every(function (s) { return s.res; })) done();
+            else if (k > 0 && !states[0].res && !graceTimer && states.slice(1).every(function (s) { return s.res; })) {
+              // Alle Stichproben-Rechner sind fertig (genug Formen bzw. Bestenliste stabil). Rechner 0 (vollständige
+              // Suche) bekommt noch eine kurze Frist; danach wird mit seinem letzten Zwischenstand zusammengeführt.
+              var rs = states.slice(1).map(function (s) { return s.res.reason; });
+              var why = rs.every(function (x) { return x === 'saturated'; }) ? 'saturated'
+                      : rs.every(function (x) { return x === 'stable'; }) ? 'stable' : 'time';
+              // Frist: mind. 3 s; meldet Rechner 0, dass seine vollständige Suche bald fertig ist, so lange wie nötig
+              // (×1,5 Reserve, höchstens 30 s) – dann sind alle Strecken bekannt
+              var rem = states[0].snap && states[0].snap.exRem, need = rem && rem * 3 <= 30000 ? rem * 3 : 0;
+              graceTimer = setTimeout(function () { mergeNow(why); }, Math.max(3000, opt.timeLimitMs * 0.05, need));
+            }
+          }
+        };
+        w.onerror = function () {
+          states[k].res = states[k].res || { results: [], nodes: 0, reason: 'time', all: [] };
+          if (states.every(function (s) { return s.res; })) done();
+        };
+        workers.push(w);
+        var o = {}; for (var p in opt) o[p] = opt[p];
+        o.seed = (opt.seed + k * 7919) | 0; o.noExhaust = k > 0; o.exOnly = k === 0 && K > 1; o.returnAll = true;
+        o.share = K > 1 ? K - 1 : 1;
+        w.postMessage({ cmd: 'run', opt: o });
+      })(k);
+      if (!workers.length) { setTimeout(function () { finish(runSync(opt), t0, room); }, 20); }
+    }
+
+    // automatisch: direkt parallel los; festes Zeitlimit: erst kurze Vorabprüfung (ggf. Zeitlimit-Dialog)
+    if (opt.autoTime) { startParallel(); return; }
+    $('status').textContent = 'Suche läuft …';
+    var probe = null;
+    try { probe = makeWorker(); } catch (e) { probe = null; }
+    if (!probe) { setTimeout(function () { finish(runSync(opt), t0, room); }, 20); return; }
+    workers = [probe];
+    probe.onmessage = function (e) {
       var d = e.data;
-      if (d.type === 'progress') {
-        if (d.results) lastSnap = d;
-        $('status').textContent = 'Suche läuft … ' + (d.N ? 'Strecken mit ' + d.N + ' Teilen: ' : '') +
-          d.found + ' gefunden, ' + d.nodes.toLocaleString('de-DE') + ' Schritte';
-      } else if (d.type === 'estimate') {
+      if (d.type === 'progress') { if (d.results) lastSnap = d; }
+      else if (d.type === 'estimate') {
         var cur = Math.round(opt.timeLimitMs / 1000);
-        if (d.seconds <= cur) { t0 = Date.now(); $('status').textContent = 'Suche läuft …'; worker.postMessage({ cmd: 'run', opt: opt }); return; }
+        if (d.seconds <= cur) { startParallel(); return; }
         $('status').textContent = 'Warte auf Auswahl …';
         askTimeLimit(d.seconds, cur, function (choice, sugg) {
           if (choice === 'cancel') { $('stop').onclick(); return; }
           if (choice === 'use') { $('timeLimit').value = sugg; opt.timeLimitMs = sugg * 1000; saveSettings(); }
-          t0 = Date.now();
-          $('status').textContent = 'Suche läuft …';
-          worker.postMessage({ cmd: 'run', opt: opt });
+          startParallel();
         });
-      } else { worker.terminate(); worker = null; finish(d, t0, room); }
-    }
-    $('status').textContent = 'Suche läuft …';
-    try { worker = makeWorker(); } catch (e) { worker = null; }
-    if (!worker) { setTimeout(function () { finish(runSync(opt), t0, room); }, 20); return; }
-    worker.onmessage = onMsg;
-    worker.onerror = function () { worker = null; finish(runSync(opt), t0, room); };
-    // automatisch: direkt los (kein Warndialog nötig); festes Zeitlimit: erst kurze Vorabprüfung
-    worker.postMessage({ cmd: opt.autoTime ? 'run' : 'probe', opt: opt });
+      } else { killAll(); finish(d, t0, room); }
+    };
+    probe.onerror = function () { killAll(); finish(runSync(opt), t0, room); };
+    probe.postMessage({ cmd: 'probe', opt: opt });
   };
   $('stop').onclick = function () {
-    if (worker) { worker.terminate(); worker = null; }
+    killAll(); earlyStop = null;
     stopToastTimer();
     $('tlDialog').classList.remove('open');
     $('go').disabled = false; $('stop').disabled = true;
