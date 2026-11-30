@@ -196,7 +196,7 @@
       </details>
       <p class="hint">Die Start-Gerade zählt als normale Gerade. Jede Strecke enthält mindestens eine Gerade, auf der der Start liegt.</p>
 
-      <div class="row"><label for="exact">Möglichst alle Teile verbauen</label><input id="exact" type="checkbox" checked></div>
+      <div class="row"><label for="exact">Alle Teile verbauen</label><input id="exact" type="checkbox" checked></div>
       <p class="hint" id="exactHint">Sucht zuerst Strecken mit allen Teilen. Gibt es keine, wird schrittweise mit einem Teil weniger gesucht – höchstens bis zur Untergrenze.</p>
 
       <div class="sizebox">
@@ -1111,7 +1111,7 @@ function createTrackCore() {
     return { results: x.results, nodes: x.nodes, reason: outReason(x.r), found: x.bag.total() };
   }
 
-  /* "Möglichst alle Teile": von der vollen Teilezahl abwärts. Findet eine Teilezahl in der Hälfte der
+  /* "Alle Teile verbauen": von der vollen Teilezahl abwärts. Findet eine Teilezahl in der Hälfte der
      Restzeit nichts, wird die nächstkleinere versucht (skipped = übersprungene, nicht ausgeschlossene Zahl). */
   function solveMax(opt, onProgress) {
     var cfg = searchConfig(opt), total = countsArr(opt.counts).reduce(function (a, b) { return a + b; }, 0);
