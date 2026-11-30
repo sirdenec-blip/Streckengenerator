@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Carrera Hybrid Streckengenerator v1.5</title>
+<title>Carrera Hybrid Streckengenerator v1.6</title>
 <style>
   :root {
     --bg: #111317; --panel: #1b1e24; --line: #2c313a; --text: #e8eaee; --muted: #9aa1ad;
@@ -128,6 +128,9 @@
     .modal { padding: 8px; }
     .modal .box { padding: 12px; gap: 8px; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
     #mSvg svg { height: min(50vh, 440px); height: min(50dvh, 440px); }
+    /* Herz und ✕ wie am PC oben rechts (sonst landen sie unter der Strecke) */
+    .modal .box { position: relative; }
+    #mActs { position: absolute; top: 10px; right: 10px; z-index: 2; }
   }
   .confirm .box { display: block; max-width: 380px; }
   .confirm p { margin: 0 0 16px; }
@@ -182,7 +185,7 @@
 </head>
 <body>
 <header>
-  <h1>Carrera <span>Hybrid</span> · Streckengenerator <span class="ver" tabindex="0" data-tip="created by Scarballs &amp; Claude AI">v1.5</span></h1>
+  <h1>Carrera <span>Hybrid</span> · Streckengenerator <span class="ver" tabindex="0" data-tip="created by Scarballs &amp; Claude AI">v1.6</span></h1>
   <p>Findet geschlossene, kreuzungsfreie Strecken aus deinen vorhandenen Teilen.</p>
 </header>
 <main>
@@ -213,7 +216,7 @@
         <div class="seg" role="radiogroup" aria-label="Fahrcharakter">
           <input type="radio" name="char" id="charAny" value="" checked><label for="charAny">Egal</label>
           <input type="radio" name="char" id="charFast" value="fast"><label for="charFast" data-tip="Bevorzugt Strecken mit langen Geraden und weiten Bögen. Spitzkehren und Links-Rechts-Wechsel werden vermieden.">Schnell</label>
-          <input type="radio" name="char" id="charTech" value="tech"><label for="charTech" data-tip="Bevorzugt Kurvenkombinationen (mind. 120° in eine Richtung, dann direkt Gegenkurve) und Spitzkehren. Einfache Links-Rechts-Schlängel zählen nicht, lange Geraden werden vermieden.">Technisch</label>
+          <input type="radio" name="char" id="charTech" value="tech"><label for="charTech" data-tip="Bevorzugt lange, enge Kurven (Kehren) und Kurvenkombinationen mit direkter Gegenkurve. Ständiges kurzes Links-Rechts-Schlängeln gibt Abzug, lange Geraden werden vermieden.">Technisch</label>
         </div>
       </div>
       <p class="hint" id="charHint"></p>
@@ -240,6 +243,8 @@
           <div class="row"><label for="dbgVariants">Varianten je Kurvenbild</label><input id="dbgVariants" type="number" min="1" value="5"></div>
           <div class="row"><label for="dbgPass">Neue Strecken je Durchlauf</label><input id="dbgPass" type="number" min="1" value="5"></div>
           <div class="row"><label for="dbgCoverage">Stopp-Schwelle (%)</label><input id="dbgCoverage" type="number" min="50" max="99.9" step="0.5" value="95"></div>
+          <div class="row"><label for="dbgWiggleFree">Schlängel frei bis, Technisch (%)</label><input id="dbgWiggleFree" type="number" min="0" max="100" value="20"></div>
+          <div class="row"><label for="dbgWiggleCap">Schlängel-Grenze Egal (%)</label><input id="dbgWiggleCap" type="number" min="1" max="100" value="40"></div>
           <p class="hint">Versteckte Einstellungen zum Ausprobieren. Ein-/Ausblenden: 5× auf die Versionsnummer klicken.</p>
         </div>
         <button class="secondary small" id="advReset" type="button">Kriterien zurücksetzen</button>
@@ -294,7 +299,7 @@
     <div>
       <div style="display:flex;justify-content:space-between;align-items:start">
         <h3 id="mTitle"></h3>
-        <div style="display:flex;align-items:center"><span id="mHeart"></span><button class="secondary" id="mClose">✕</button></div>
+        <div id="mActs" style="display:flex;align-items:center"><span id="mHeart"></span><button class="secondary" id="mClose">✕</button></div>
       </div>
       <div id="mInfo"></div>
       <div class="appcode">
@@ -482,7 +487,7 @@ function createTrackCore() {
         else runs.push({ dir: d, turn: Math.abs(TYPES[seq[p]].turn), len: 1 });
       }
     }
-    var longS = 0, sumSq = 0, hairpins = 0, bends = 0, combos = 0, changes = 0, cc = 0, m = runs.length;
+    var longS = 0, sumSq = 0, hairpins = 0, bends = 0, combos = 0, bigCombos = 0, changes = 0, cc = 0, m = runs.length;
     var curves = runs.filter(function (r) { return r.dir !== 0; });
     runs.forEach(function (r, j) {
       if (r.dir === 0) { sumSq += r.len * r.len; if (r.len > longS) longS = r.len; return; }
@@ -490,13 +495,58 @@ function createTrackCore() {
       if (r.turn >= 4) bends++;                          // ≥ 120° am Stück
       var nx = runs[(j + 1) % m];                        // direkt anschließende Gegenkurve
       if (m > 1 && nx.dir === -r.dir && (r.turn >= 4 || nx.turn >= 4)) combos++;
+      if (m > 1 && nx.dir === -r.dir && (r.turn >= 6 || nx.turn >= 6)) bigCombos++;   // mit langer, enger Kurve
     });
     for (i = 0; i < curves.length; i++) if (curves.length > 1 && curves[i].dir !== curves[(i + 1) % curves.length].dir) changes++;
     for (i = 0; i < n; i++) if (TYPES[seq[i]].dir !== 0 && TYPES[seq[(i - 1 + n) % n]].dir !== 0) cc++;
-    return { longS: longS, changes: changes, hairpins: hairpins, sumSq: sumSq, cc: cc, combos: combos, bends: bends };
+    // Straf-Anteil langer Geraden für „Technisch“: kurze Geraden (≤ 2) sind neutral
+    var longSq = 0;
+    runs.forEach(function (r) { if (r.dir === 0 && r.len > 2) longSq += (r.len - 2) * (r.len - 2); });
+    return { longS: longS, changes: changes, hairpins: hairpins, sumSq: sumSq, cc: cc, combos: combos, bends: bends,
+             bigCombos: bigCombos, longSq: longSq, snake: snakeShare(seq) };
+  }
+  /* Schlängelanteil: Anteil der Teile in kurzen Kurven (1–2 Stück, höchstens 120°), die zwischen zwei
+     Gegenkurven hin und her pendeln (eine einzelne Gerade dazwischen zählt nicht als Unterbrechung).
+     0 = kein Schlängeln, ~0,5 = die halbe Strecke besteht aus solchen Wellen. */
+  function snakeShare(seq) {
+    var n = seq.length, st = -1, i, runs = [];
+    for (i = 0; i < n; i++) if (TYPES[seq[i]].dir !== TYPES[seq[(i - 1 + n) % n]].dir) { st = i; break; }
+    if (st < 0) return 0;                                // nur eine Richtung: keine Wellen
+    for (i = 0; i < n; i++) {
+      var p = (st + i) % n, d = TYPES[seq[p]].dir, last = runs[runs.length - 1];
+      if (last && last.dir === d) { last.len++; last.turn += Math.abs(TYPES[seq[p]].turn); }
+      else runs.push({ dir: d, turn: Math.abs(TYPES[seq[p]].turn), len: 1 });
+    }
+    var m = runs.length, tot = 0;
+    function nb(j, step) {                               // nächste Kurve, über höchstens eine Gerade hinweg
+      var k = (j + step + m) % m;
+      if (runs[k].dir === 0) { if (runs[k].len > 1) return null; k = (k + step + m) % m; }
+      return runs[k];
+    }
+    runs.forEach(function (r, j) {
+      if (r.dir === 0 || r.turn > 4) return;
+      var a = nb(j, -1), b = nb(j, 1);
+      if (a && b && a.dir === -r.dir && b.dir === -r.dir) tot += r.len;
+    });
+    return tot / n;
+  }
+  // Schlängel-Regeln (über configure einstellbar):
+  // Technisch: Abzug von k Punkten je Schlängel-Teil über dem freien Anteil SNAKE.tech;
+  // Egal: höchstens SNAKE.quota des Pools mit Schlängelanteil über SNAKE.cap (außer es fehlt sonst an Strecken)
+  var SNAKE = { tech: 0.2, cap: 0.4, quota: 0.2, k: 2 };
+  function configure(o) {
+    if (!o) return;
+    if (o.snakeTech >= 0 && o.snakeTech !== '' && o.snakeTech != null) SNAKE.tech = Math.min(1, o.snakeTech / 100);
+    if (o.snakeCap > 0) SNAKE.cap = Math.min(1, o.snakeCap / 100);
   }
   function scoreFast(seq) { var f = shapeFeatures(seq); return f.sumSq - 3 * f.hairpins - 2 * f.changes - f.cc; }
-  function scoreTech(seq) { var f = shapeFeatures(seq); return 4 * f.combos + 3 * f.hairpins + f.bends - f.sumSq / 2; }
+  /* Technisch: Kurvenkombinationen, besonders mit langen, engen Kurven (≥ 180°), lange Kurven selbst;
+     kurze Hin-und-her-Wellen über dem freien Anteil kosten Punkte, lange Geraden ebenso. */
+  function scoreTech(seq) {
+    var f = shapeFeatures(seq), n = seq.length;
+    return 2 * f.combos + 2 * f.bigCombos + 3 * f.hairpins + 2 * f.bends - f.longSq
+         - SNAKE.k * Math.max(0, f.snake * n - SNAKE.tech * n);
+  }
 
   function minRotation(s) {
     var best = s, n = s.length;
@@ -788,7 +838,20 @@ function createTrackCore() {
     }
     return selectCore(entries, max, cfg, true, bySize);
   }
+  /* „Egal“: Schlängel-Strecken (Anteil über SNAKE.cap) bekommen höchstens SNAKE.quota des Pools;
+     mehr nur, wenn es nicht genug andere Strecken gibt. Mit Wertung regelt das die Wertung selbst. */
   function selectCore(entries, max, cfg, allKnown, bySize) {
+    if (cfg.scoreF || SNAKE.cap >= 1 || max <= 0 || !entries.length) return selectBase(entries, max, cfg, allKnown, bySize);
+    var calm = [], wild = [];
+    entries.forEach(function (e) {
+      if (e.w === undefined) e.w = snakeShare(e.s);
+      (e.w > SNAKE.cap ? wild : calm).push(e);
+    });
+    if (!wild.length || !calm.length) return selectBase(entries, max, cfg, allKnown, bySize);
+    var a = selectBase(calm, max - Math.min(wild.length, Math.ceil(max * SNAKE.quota)), cfg, allKnown, bySize);
+    return a.concat(selectBase(wild, max - a.length, cfg, allKnown, bySize));
+  }
+  function selectBase(entries, max, cfg, allKnown, bySize) {
     if (max <= 0 || !entries.length) return [];
     var rnd = cfg.rnd, scoreF = cfg.scoreF, cap = cfg.variantCap;
     function shuffle(a) { for (var q = a.length - 1; q > 0; q--) { var z = Math.floor(rnd() * (q + 1)); var t = a[q]; a[q] = a[z]; a[z] = t; } return a; }
@@ -838,6 +901,7 @@ function createTrackCore() {
 
   function searchConfig(opt) {
     var prefer = opt.prefer;
+    configure(opt);
     return { max: opt.maxResults || 1000, prefer: prefer,
              scoreF: prefer === 'fast' ? scoreFast : prefer === 'tech' ? scoreTech : null,
              variantCap: Math.max(1, opt.variantCap || 5), passCap: Math.max(1, opt.passCap || 5),
@@ -1273,7 +1337,7 @@ function createTrackCore() {
   return {
     solve: solve, solveMax: solveMax, solveRange: solveRange, mergeResults: mergeResults, curveSig: curveSig, estimateSeconds: estimateSeconds, estimate: estimate, canTurnFull: canTurnFull, validate: validate,
     geometry: geometry, minRotation: minRotation, shapeFeatures: shapeFeatures, extents: extents,
-    scoreFast: scoreFast, scoreTech: scoreTech, TYPES: TYPES, ORDER: ORDER, hv: hv
+    scoreFast: scoreFast, scoreTech: scoreTech, snakeShare: snakeShare, configure: configure, TYPES: TYPES, ORDER: ORDER, hv: hv
   };
 }
 </script>
@@ -1544,16 +1608,19 @@ function createTrackCore() {
   });
 
   /* ---------- Versteckter Debug-Schalter (5× auf die Versionsnummer klicken oder ?debug in der Adresse) ---------- */
-  var DEBUG_FIELDS = ['dbgVariants', 'dbgPass', 'dbgCoverage'];
+  var DEBUG_FIELDS = ['dbgVariants', 'dbgPass', 'dbgCoverage', 'dbgWiggleFree', 'dbgWiggleCap'];
+  function snakeOpt() { return { snakeTech: num('dbgWiggleFree', 20), snakeCap: num('dbgWiggleCap', 40) }; }
   try {
     var dbg = JSON.parse(localStorage.getItem('chsg-debug') || '{}');
     DEBUG_FIELDS.forEach(function (f) { if (dbg[f] !== undefined) $(f).value = dbg[f]; });
     if (dbg.open || /[?&]debug\b/.test(location.search)) $('debugBox').hidden = false;
   } catch (e) {}
+  core.configure(snakeOpt());   // Technik-Wertung der Anzeige mit denselben Schwellen wie die Suche
   function saveDebug() {
     var o = { open: !$('debugBox').hidden };
     DEBUG_FIELDS.forEach(function (f) { o[f] = $(f).value; });
     try { localStorage.setItem('chsg-debug', JSON.stringify(o)); } catch (e) {}
+    core.configure(snakeOpt());
   }
   DEBUG_FIELDS.forEach(function (f) { $(f).addEventListener('change', saveDebug); });
   var verClicks = 0, verTimer = null;
@@ -1825,8 +1892,8 @@ function createTrackCore() {
   /* ---------- Fahrcharakter ---------- */
   var CHAR_HINT = {
     '': '',
-    fast: 'Bevorzugt lange Geraden und weite Bögen, vermeidet Spitzkehren und S-Kurven. Die Suche nutzt das Zeitlimit voll aus und behält die besten Strecken.',
-    tech: 'Bevorzugt Kurvenkombinationen (mind. 120° in eine Richtung, dann direkt Gegenkurve) und Spitzkehren. Einfache Links-Rechts-Schlängel zählen nicht. Die Suche nutzt das Zeitlimit voll aus und behält die besten Strecken.'
+    fast: 'Bevorzugt lange Geraden und weite Bögen, vermeidet Spitzkehren und S-Kurven. Die Suche endet, sobald sich die Bestenliste kaum noch verbessert.',
+    tech: 'Bevorzugt lange, enge Kurven (Kehren) und Kurvenkombinationen mit direkter Gegenkurve. Ständiges kurzes Links-Rechts-Schlängeln gibt Abzug. Die Suche endet, sobald sich die Bestenliste kaum noch verbessert.'
   };
   function charValue() { var c = document.querySelector('input[name="char"]:checked'); return c ? c.value : ''; }
   function setChar(v) { var el = document.querySelector('input[name="char"][value="' + (v || '') + '"]'); if (el) el.checked = true; }
@@ -2003,7 +2070,8 @@ function createTrackCore() {
       autoTime: !(num('timeLimit', 0) > 0), timeLimitMs: (num('timeLimit', 0) > 0 ? num('timeLimit', 0) : AUTO_LIMIT_S) * 1000,
       seed: (Math.random() * 1e9) | 0,
       variantCap: Math.max(1, num('dbgVariants', 5) | 0), passCap: Math.max(1, num('dbgPass', 5) | 0),
-      coverage: num('dbgCoverage', 95)
+      coverage: num('dbgCoverage', 95),
+      snakeTech: snakeOpt().snakeTech, snakeCap: snakeOpt().snakeCap
     };
     ORDER.forEach(function (t) { opt.counts[t] = Math.max(0, num('cnt_' + t, 0) | 0); });
     if (opt.counts.b < 1) { $('status').textContent = 'Es wird mindestens eine Gerade benötigt (für den Start).'; return; }
